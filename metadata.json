@@ -1,0 +1,8 @@
+{
+  "name": "Aurelle Atelier — Skin Gallery & Gacha",
+  "description": "Trang trưng bày trang phục 4 sao và 5 sao theo nhân vật, vòng quay Gacha tích điểm đổi thưởng và trang quản trị kéo thả ảnh.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,356 @@
+export type SkinTier = 4 | 5;
+
+export type SkinAcquisitionType = 'normal' | 'special' | 'gacha' | 'free';
+
+export type BannerKind = 'limit' | 'normal';
+
+export type CurrencyKind =
+  | 'stone_normal'
+  | 'stone_star'
+  | 'ticket_normal'
+  | 'ticket_limit'
+  | 'gacha_points';
+
+export type ElementKey =
+  | 'fire'
+  | 'lightning'
+  | 'earth'
+  | 'nature'
+  | 'ice'
+  | 'water'
+  | 'quantum';
+
+export interface CharacterBond {
+  targetName: string;
+  relation: string;
+  note?: string;
+}
+
+export type WeaponRarity = 3 | 4 | 5;
+
+export interface WeaponStatEntry {
+  label: string;
+  value: string;
+}
+
+export type CombatRoleKey =
+  | 'attacker'
+  | 'defender'
+  | 'summoner'
+  | 'debuffer'
+  | 'allrounder'
+  | 'speeder'
+  | 'supporter';
+
+export interface WeaponProfile {
+  id: string;
+  name: string;
+  rarity: WeaponRarity;
+  weaponType: string;
+  combatRoleKey?: CombatRoleKey;
+  elementKey?: ElementKey;
+  signatureCharacter?: string;
+  versionAdded?: string;
+  imageUrl: string;
+  stats: WeaponStatEntry[];
+  passiveName?: string;
+  passiveDescription: string;
+  description?: string;
+  releaseDate?: string;
+}
+
+export interface TeamCompSlot {
+  characterName: string;
+  role: string;
+  weaponName?: string;
+  elementKey?: ElementKey;
+  note?: string;
+  altCharacters?: string[];
+}
+
+export interface CharacterTeamComp {
+  id: string;
+  name: string;
+  archetype?: string;
+  strategyNote?: string;
+  slots: TeamCompSlot[];
+}
+
+export interface CharacterStatEntry {
+  label: string;
+  value: string;
+}
+
+export interface CharacterSkillEntry {
+  id: string;
+  slot: string;
+  name: string;
+  tags?: string[];
+  description: string;
+  elementGain?: string;
+  energyCost?: string;
+  cooldown?: string;
+}
+
+export interface CharacterTalentEntry {
+  id: string;
+  slot: string;
+  name: string;
+  tags?: string[];
+  description: string;
+}
+
+export interface CharacterEidolonEntry {
+  level: number;
+  name: string;
+  description: string;
+}
+
+export interface CharacterKit {
+  stats?: CharacterStatEntry[];
+  bonusStats?: CharacterStatEntry[];
+  skills?: CharacterSkillEntry[];
+  talents?: CharacterTalentEntry[];
+  eidolons?: CharacterEidolonEntry[];
+}
+
+export type CharacterSpecialKind = 'standard' | 'protagonist' | 'duo';
+
+export interface CharacterElementForm {
+  id: string;
+  formName: string;
+  elementKey: ElementKey;
+  elementLabel?: string;
+  combatRoleKey?: CombatRoleKey;
+  roleLabel?: string;
+  versionAdded?: string;
+  avatarUrl?: string;
+  e6ImageUrl?: string;
+  note?: string;
+}
+
+export interface CharacterDuoMember {
+  name: string;
+  elementKey: ElementKey;
+  elementLabel?: string;
+  title?: string;
+  avatarUrl?: string;
+  note?: string;
+}
+
+export interface CharacterProfile {
+  name: string;
+  title: string;
+  rarity: SkinTier;
+  element: string;
+  elementKey?: ElementKey;
+  role: string;
+  combatRoleKey?: CombatRoleKey;
+  characterKind?: CharacterSpecialKind;
+  elementForms?: CharacterElementForm[];
+  duoPartners?: CharacterDuoMember[];
+  faction: string;
+  nation?: string;
+  species?: string;
+  versionAdded?: string;
+  cv: string;
+  birthday: string;
+  avatarUrl: string;
+  e6ImageUrl?: string;
+  bio: string;
+  bonds?: CharacterBond[];
+  recommendedTeams?: CharacterTeamComp[];
+  recommendedWeaponIds?: string[];
+  kit?: CharacterKit;
+}
+
+export interface Skin {
+  id: string;
+  name: string;
+  character: string;
+  theme: string;
+  tier: SkinTier;
+  acquisitionType: SkinAcquisitionType;
+  priceAmount: number;
+  originalPrice?: number;
+  discountEndLabel?: string;
+  priceCurrency: CurrencyKind;
+  gachaPointCost?: number;
+  bannerId?: string;
+  imageUrl: string;
+  splashUrl?: string;
+  tagline: string;
+  description: string;
+  effectSummary?: string;
+  versionAdded?: string;
+  releaseDate: string;
+}
+
+export interface Wallet {
+  stoneNormal: number;
+  stoneStar: number;
+  ticketNormal: number;
+  ticketLimit: number;
+  gachaPoints: number;
+}
+
+export interface NewsSlide {
+  id: string;
+  kicker: string;
+  title: string;
+  subtitle: string;
+  dateLabel: string;
+  imageUrl: string;
+  actionLabel: string;
+  targetTab: 'recommended' | 'shop' | 'skins' | 'gacha' | 'characters' | 'weapons' | 'atlas';
+  targetBannerId?: string;
+  targetSkinId?: string;
+}
+
+export interface SkinCombo {
+  id: string;
+  title: string;
+  description: string;
+  skinIds: string[];
+  priceCurrency: 'stone_normal' | 'stone_star';
+  comboPrice: number;
+  originalTotalPrice: number;
+  badgeLabel?: string;
+  discountEndLabel?: string;
+}
+
+export interface GachaBanner {
+  id: string;
+  title: string;
+  subtitle: string;
+  period: string;
+  kind: BannerKind;
+  featuredSkinIds: string[];
+  heroImageUrl: string;
+  accentFrom: string;
+  accentTo: string;
+}
+
+export interface GachaMilestone {
+  rollsRequired: number;
+  label: string;
+  rewardCurrency: CurrencyKind;
+  rewardAmount: number;
+}
+
+export type SmallItemKey = 'moon_resin' | 'stamina_vial' | 'time_hourglass';
+
+export interface RedemptionBoxItem {
+  id: string;
+  name: string;
+  subtitle: string;
+  pointCost: number;
+  rewardKind?: 'currency' | 'item';
+  rewardCurrency: CurrencyKind;
+  rewardAmount: number;
+  itemKey?: SmallItemKey;
+  useRewardLabel?: string;
+  limit: number;
+  iconUrl: string;
+  tierColor: 'gold' | 'purple' | 'blue';
+}
+
+export interface GachaPullItem {
+  id: string;
+  rarity: 3 | 4 | 5;
+  label: string;
+  sublabel: string;
+  pointsEarned: number;
+  skinUnlocked?: Skin;
+  isDuplicateSkin?: boolean;
+  isSkinDrop?: boolean;
+  iconUrl?: string;
+}
+
+export interface GachaRollSummary {
+  pulls: GachaPullItem[];
+  highestRarity: 3 | 4 | 5;
+  hasSkinDrop: boolean;
+  totalPointsEarned: number;
+  newSkinsUnlocked: Skin[];
+}
+
+export type ExchangeRecipeId =
+  | 'stone_normal_to_ticket_normal'
+  | 'stone_normal_to_ticket_limit'
+  | 'stone_star_to_ticket_limit'
+  | 'stone_normal_to_stone_star'
+  | 'points_to_ticket_limit'
+  | 'points_to_ticket_normal';
+
+export interface ExchangeRecipe {
+  id: ExchangeRecipeId;
+  title: string;
+  fromCurrency: CurrencyKind;
+  fromAmount: number;
+  toCurrency: CurrencyKind;
+  toAmount: number;
+  fromLabel: string;
+  toLabel: string;
+}
+
+export type SubmissionEntityType =
+  | 'skin'
+  | 'character'
+  | 'weapon'
+  | 'combo'
+  | 'banner'
+  | 'news';
+
+export type SubmissionStatus = 'pending' | 'approved' | 'rejected';
+
+export interface WorkspaceSubmission {
+  id: string;
+  workspaceId: string;
+  entityType: SubmissionEntityType;
+  action: 'upsert';
+  targetId: string;
+  title: string;
+  summary: string;
+  payload: Record<string, unknown>;
+  previousName?: string;
+  status: SubmissionStatus;
+  authorUid: string;
+  authorName: string;
+  reviewNote?: string;
+  reviewedByUid?: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export type PlotNodeKind = 'main' | 'side' | 'character' | 'event' | 'landmark';
+
+export interface PlotArc {
+  id: string;
+  title: string;
+  subtitle?: string;
+  versionRange?: string;
+  order: number;
+  description?: string;
+  updatedAt?: number;
+}
+
+export interface PlotChapterNode {
+  id: string;
+  arcId: string;
+  parentId?: string;
+  kind: PlotNodeKind;
+  branchSide?: 'below' | 'above';
+  title: string;
+  versionLabel?: string;
+  subtitle?: string;
+  summary: string;
+  keyBeats?: string[];
+  featuredCharacters?: string[];
+  imageUrl?: string;
+  order: number;
+  isHighlight?: boolean;
+  updatedAt?: number;
+}
+
+

@@ -1,0 +1,275 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #f7f7f9;
+    color: #0f172a;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+/* Custom keyframe animations for Gacha cinematic effects */
+@keyframes gacha-beam-rise {
+  0% {
+    transform: scaleY(0.1) scaleX(0.6);
+    opacity: 0;
+  }
+  40% {
+    transform: scaleY(1.05) scaleX(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleY(1) scaleX(1);
+    opacity: 0.92;
+  }
+}
+
+@keyframes gacha-ring-expand {
+  0% {
+    transform: scale(0.35);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+@keyframes gacha-card-reveal {
+  0% {
+    transform: perspective(900px) rotateY(75deg) scale(0.84) translateY(16px);
+    opacity: 0;
+  }
+  65% {
+    transform: perspective(900px) rotateY(-6deg) scale(1.03) translateY(-2px);
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(900px) rotateY(0deg) scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes gacha-shimmer {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@keyframes gacha-ticket-enter {
+  0% {
+    transform: translateY(110px) scale(0.72) rotate(-10deg);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(-10px) scale(1.03) rotate(-2.5deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1) rotate(-3deg);
+    opacity: 1;
+  }
+}
+
+@keyframes gacha-stub-tear {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(48px, 36px) rotate(18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes gacha-cloud-drift {
+  0%, 100% {
+    transform: translateX(0px) translateY(0px);
+  }
+  50% {
+    transform: translateX(18px) translateY(-6px);
+  }
+}
+
+@keyframes gacha-clock-cw {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes gacha-clock-ccw {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes gacha-clock-hand-hour {
+  0% {
+    transform: rotate(-45deg);
+  }
+  100% {
+    transform: rotate(315deg);
+  }
+}
+
+@keyframes gacha-clock-hand-minute {
+  0% {
+    transform: rotate(15deg);
+  }
+  100% {
+    transform: rotate(735deg);
+  }
+}
+
+@keyframes gacha-clock-ignite {
+  0% {
+    transform: scale(0.84);
+    opacity: 0.35;
+  }
+  55% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.96;
+  }
+}
+
+@keyframes gacha-starburst-flash {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  45% {
+    transform: scale(1.1);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@keyframes gacha-skin-crest-pop {
+  0% {
+    transform: scale(0.76) translateY(24px);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.03) translateY(-4px);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes gacha-prism-border {
+  0%, 100% {
+    filter: hue-rotate(0deg);
+  }
+  50% {
+    filter: hue-rotate(42deg);
+  }
+}
+
+.animate-gacha-beam {
+  animation: gacha-beam-rise 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-gacha-ring {
+  animation: gacha-ring-expand 1.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-gacha-card {
+  animation: gacha-card-reveal 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-gacha-shimmer {
+  animation: gacha-shimmer 2.1s ease-in-out infinite;
+}
+
+.animate-gacha-ticket-enter {
+  animation: gacha-ticket-enter 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-gacha-stub-tear {
+  animation: gacha-stub-tear 0.45s ease-in forwards;
+}
+
+.animate-gacha-cloud-drift {
+  animation: gacha-cloud-drift 5.5s ease-in-out infinite;
+}
+
+.animate-gacha-clock-cw {
+  animation: gacha-clock-cw 22s linear infinite;
+}
+
+.animate-gacha-clock-ccw {
+  animation: gacha-clock-ccw 28s linear infinite;
+}
+
+.animate-gacha-hand-hour {
+  animation: gacha-clock-hand-hour 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-gacha-hand-minute {
+  animation: gacha-clock-hand-minute 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-gacha-clock-ignite {
+  animation: gacha-clock-ignite 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-gacha-starburst-flash {
+  animation: gacha-starburst-flash 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-gacha-skin-crest {
+  animation: gacha-skin-crest-pop 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-gacha-prism {
+  animation: gacha-prism-border 3.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gacha-beam,
+  .animate-gacha-ring,
+  .animate-gacha-card,
+  .animate-gacha-shimmer,
+  .animate-gacha-ticket-enter,
+  .animate-gacha-stub-tear,
+  .animate-gacha-cloud-drift,
+  .animate-gacha-clock-cw,
+  .animate-gacha-clock-ccw,
+  .animate-gacha-hand-hour,
+  .animate-gacha-hand-minute,
+  .animate-gacha-clock-ignite,
+  .animate-gacha-starburst-flash,
+  .animate-gacha-skin-crest,
+  .animate-gacha-prism {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Allrounder: 4-point compass star centered over octagonal segmented reticle ring -->
+  <!-- 4 outer octagonal corner brackets with inward ticks -->
+  <path
+    fill="#161B26"
+    d="M27.5 10.2 L18.5 10.2 L10.2 18.5 L10.2 27.5 L14.8 27.5 L14.8 20.4 L17.5 17.7 L19.8 20 L22.4 17.4 L20.1 15.1 L20.4 14.8 L27.5 14.8 Z"
+  />
+  <path
+    fill="#161B26"
+    d="M36.5 10.2 L45.5 10.2 L53.8 18.5 L53.8 27.5 L49.2 27.5 L49.2 20.4 L46.5 17.7 L44.2 20 L41.6 17.4 L43.9 15.1 L43.6 14.8 L36.5 14.8 Z"
+  />
+  <path
+    fill="#161B26"
+    d="M53.8 36.5 L53.8 45.5 L45.5 53.8 L36.5 53.8 L36.5 49.2 L43.6 49.2 L46.3 46.5 L44 44.2 L46.6 41.6 L48.9 43.9 L49.2 43.6 L49.2 36.5 Z"
+  />
+  <path
+    fill="#161B26"
+    d="M10.2 36.5 L10.2 45.5 L18.5 53.8 L27.5 53.8 L27.5 49.2 L20.4 49.2 L17.7 46.5 L20 44.2 L17.4 41.6 L15.1 43.9 L14.8 43.6 L14.8 36.5 Z"
+  />
+  <!-- Central 4-pointed star with hollow diamond core -->
+  <path
+    fill="#161B26"
+    fill-rule="evenodd"
+    clip-rule="evenodd"
+    d="M32 6 L37.6 26.4 L58 32 L37.6 37.6 L32 58 L26.4 37.6 L6 32 L26.4 26.4 Z
+       M32 25.2 L34.4 29.6 L38.8 32 L34.4 34.4 L32 38.8 L29.6 34.4 L25.2 32 L29.6 29.6 Z"
+  />
+</svg>

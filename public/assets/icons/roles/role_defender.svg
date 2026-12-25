@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Defender: faceted heraldic shield with angular helmet/visor crest -->
+  <path
+    fill="#161B26"
+    fill-rule="evenodd"
+    clip-rule="evenodd"
+    d="M32 6 L53 12.2 L53 33.8 C53 45.2 43.8 53.6 32 58.6 C20.2 53.6 11 45.2 11 33.8 L11 12.2 Z
+       M32 10.6 L15.5 15.5 L15.5 33.2 C15.5 42.2 22.8 49.1 32 53.4 C41.2 49.1 48.5 42.2 48.5 33.2 L48.5 15.5 Z"
+  />
+  <!-- Inner angular helmet/visor emblem -->
+  <path
+    fill="#161B26"
+    fill-rule="evenodd"
+    clip-rule="evenodd"
+    d="M20.5 19.2 L25.2 17.8 L27.8 20.5 L36.2 20.5 L38.8 17.8 L43.5 19.2 L43.5 34.4 C43.5 40.2 38.5 44.8 32 47.6 C25.5 44.8 20.5 40.2 20.5 34.4 Z
+       M23.2 31.8 L29.4 34.4 L29.4 36.6 L23.2 34 Z
+       M40.8 31.8 L34.6 34.4 L34.6 36.6 L40.8 34 Z
+       M22.8 36.8 L32 41.2 L41.2 36.8 L41.2 39.6 L32 44.2 L22.8 39.6 Z"
+  />
+</svg>

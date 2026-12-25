@@ -1,0 +1,908 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Shared studio metadata, editing access mode, and ordered skin IDs.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the shared studio."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the studio owner."
+        },
+        "openEditForSignedIn": {
+          "type": "boolean",
+          "description": "When true, any email-verified signed-in Google user can view and collaborate on this studio."
+        },
+        "requireApproval": {
+          "type": "boolean",
+          "description": "When true (or unset), non-QTV contributors submit edits for QTV approval before publishing."
+        },
+        "skinOrder": {
+          "type": "array",
+          "description": "Ordered list of skin document IDs (max 200)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["name", "ownerUid", "openEditForSignedIn", "skinOrder", "createdAt", "updatedAt"]
+    },
+    "WorkspaceInvite": {
+      "title": "WorkspaceInvite",
+      "description": "Collaborator email invitation scoped to a workspace.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "pattern": "^[^/\\s]+@[^/\\s]+\\.[^/\\s]+$",
+          "description": "Lowercase Google email invited to collaborate."
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "addedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "workspaceId", "addedByUid", "createdAt"]
+    },
+    "SkinItem": {
+      "title": "SkinItem",
+      "description": "Skin catalog entry stored inside a shared workspace.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "character": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "theme": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "tier": {
+          "type": "number"
+        },
+        "acquisitionType": {
+          "type": "string",
+          "enum": ["normal", "special", "gacha", "free"]
+        },
+        "priceAmount": {
+          "type": "number"
+        },
+        "originalPrice": {
+          "type": "number"
+        },
+        "discountEndLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "priceCurrency": {
+          "type": "string",
+          "enum": ["stone_normal", "stone_star", "ticket_normal", "ticket_limit", "gacha_points"]
+        },
+        "gachaPointCost": {
+          "type": "number"
+        },
+        "bannerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 850000
+        },
+        "splashUrl": {
+          "type": "string",
+          "maxLength": 850000
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "effectSummary": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "versionAdded": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "releaseDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "workspaceId",
+        "name",
+        "character",
+        "theme",
+        "tier",
+        "acquisitionType",
+        "priceAmount",
+        "priceCurrency",
+        "imageUrl",
+        "tagline",
+        "description",
+        "releaseDate",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CharacterItem": {
+      "title": "CharacterItem",
+      "description": "Character profile metadata and portrait.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "rarity": {
+          "type": "number"
+        },
+        "element": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "elementKey": {
+          "type": "string",
+          "enum": ["fire", "lightning", "earth", "nature", "ice", "water", "quantum"]
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "combatRoleKey": {
+          "type": "string",
+          "enum": ["attacker", "defender", "summoner", "debuffer", "allrounder", "speeder", "supporter"]
+        },
+        "characterKind": {
+          "type": "string",
+          "enum": ["standard", "protagonist", "duo"]
+        },
+        "elementForms": {
+          "type": "array",
+          "description": "Up to 7 elemental forms for multi-element Main protagonist."
+        },
+        "duoPartners": {
+          "type": "array",
+          "description": "Two partner profiles for 2-in-1 duo characters."
+        },
+        "faction": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "nation": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "species": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "versionAdded": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "cv": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "birthday": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 850000
+        },
+        "e6ImageUrl": {
+          "type": "string",
+          "maxLength": 850000
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "bonds": {
+          "type": "array",
+          "description": "Up to 20 character bond relationships."
+        },
+        "recommendedTeams": {
+          "type": "array",
+          "description": "Up to 6 recommended team compositions (4 slots each, with optional altCharacters flex list)."
+        },
+        "recommendedWeaponIds": {
+          "type": "array",
+          "description": "Up to 6 ranked recommended Odoramenta/weapon IDs."
+        },
+        "kit": {
+          "type": "object",
+          "description": "Compact character kit object containing optional stats, bonusStats, skills, talents, and eidolons."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "workspaceId",
+        "name",
+        "title",
+        "rarity",
+        "element",
+        "role",
+        "faction",
+        "cv",
+        "birthday",
+        "avatarUrl",
+        "bio",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WeaponItem": {
+      "title": "WeaponItem",
+      "description": "Weapon armory entry with tabular stats, passive effect, and signature link.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "rarity": {
+          "type": "number"
+        },
+        "weaponType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "combatRoleKey": {
+          "type": "string",
+          "enum": ["attacker", "defender", "summoner", "debuffer", "allrounder", "speeder", "supporter"]
+        },
+        "elementKey": {
+          "type": "string",
+          "enum": ["fire", "lightning", "earth", "nature", "ice", "water", "quantum"]
+        },
+        "signatureCharacter": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "versionAdded": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 850000
+        },
+        "stats": {
+          "type": "array",
+          "description": "Up to 10 weapon stat entries ({ label, value })."
+        },
+        "passiveName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "passiveDescription": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "releaseDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "workspaceId",
+        "name",
+        "rarity",
+        "weaponType",
+        "imageUrl",
+        "stats",
+        "passiveDescription",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SkinComboItem": {
+      "title": "SkinComboItem",
+      "description": "Two-skin discounted bundle.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "skinIds": {
+          "type": "array"
+        },
+        "priceCurrency": {
+          "type": "string",
+          "enum": ["stone_normal", "stone_star"]
+        },
+        "comboPrice": {
+          "type": "number"
+        },
+        "originalTotalPrice": {
+          "type": "number"
+        },
+        "badgeLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "discountEndLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "workspaceId",
+        "title",
+        "description",
+        "skinIds",
+        "priceCurrency",
+        "comboPrice",
+        "originalTotalPrice",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GachaBannerItem": {
+      "title": "GachaBannerItem",
+      "description": "Gacha banner configuration and featured gacha skin IDs.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "period": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["limit", "normal"]
+        },
+        "featuredSkinIds": {
+          "type": "array"
+        },
+        "heroImageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 850000
+        },
+        "accentFrom": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "accentTo": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "workspaceId",
+        "title",
+        "subtitle",
+        "period",
+        "kind",
+        "featuredSkinIds",
+        "heroImageUrl",
+        "accentFrom",
+        "accentTo",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NewsSlideItem": {
+      "title": "NewsSlideItem",
+      "description": "Featured news carousel slide.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kicker": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "dateLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 850000
+        },
+        "actionLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "targetTab": {
+          "type": "string",
+          "enum": ["recommended", "shop", "skins", "gacha", "characters", "weapons"]
+        },
+        "targetBannerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "targetSkinId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "workspaceId",
+        "kicker",
+        "title",
+        "subtitle",
+        "dateLabel",
+        "imageUrl",
+        "actionLabel",
+        "targetTab",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceSubmission": {
+      "title": "WorkspaceSubmission",
+      "description": "Contributor proposal queued for QTV/Owner review before publishing to the shared studio.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "entityType": {
+          "type": "string",
+          "enum": ["skin", "character", "weapon", "combo", "banner", "news"]
+        },
+        "action": {
+          "type": "string",
+          "enum": ["upsert"]
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "payload": {
+          "type": "object"
+        },
+        "previousName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "reviewNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "reviewedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "workspaceId",
+        "entityType",
+        "action",
+        "targetId",
+        "title",
+        "summary",
+        "payload",
+        "status",
+        "authorUid",
+        "authorName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserGachaState": {
+      "title": "UserGachaState",
+      "description": "Private per-user wallet, pity counters, and owned skin IDs.",
+      "type": "object",
+      "properties": {
+        "wallet": {
+          "type": "object"
+        },
+        "ownedSkinIds": {
+          "type": "array"
+        },
+        "totalRolls": {
+          "type": "number"
+        },
+        "pity4": {
+          "type": "number"
+        },
+        "pity5": {
+          "type": "number"
+        },
+        "claimedMilestones": {
+          "type": "array"
+        },
+        "boxPurchaseCounts": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "wallet",
+        "ownedSkinIds",
+        "totalRolls",
+        "pity4",
+        "pity5",
+        "claimedMilestones",
+        "boxPurchaseCounts",
+        "updatedAt"
+      ]
+    },
+    "PlotArcItem": {
+      "title": "PlotArcItem",
+      "description": "Story arc / region header inside the shared Biên Niên Plot Atlas timeline.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 160 },
+        "versionRange": { "type": "string", "maxLength": 60 },
+        "order": { "type": "number" },
+        "description": { "type": "string", "maxLength": 1000 },
+        "updatedAtMs": { "type": "number" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "title", "order", "updatedAtMs", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "PlotNodeItem": {
+      "title": "PlotNodeItem",
+      "description": "Plot chapter, branch, character quest, event, or landmark inside the shared Biên Niên Plot Atlas timeline.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "arcId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["main", "side", "character", "event", "landmark"] },
+        "branchSide": { "type": "string", "enum": ["below", "above"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "versionLabel": { "type": "string", "maxLength": 40 },
+        "subtitle": { "type": "string", "maxLength": 160 },
+        "summary": { "type": "string", "maxLength": 6000 },
+        "keyBeats": { "type": "array" },
+        "featuredCharacters": { "type": "array" },
+        "imageUrl": { "type": "string", "maxLength": 850000 },
+        "order": { "type": "number" },
+        "isHighlight": { "type": "boolean" },
+        "updatedAtMs": { "type": "number" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "arcId", "kind", "title", "summary", "order", "updatedAtMs", "updatedByUid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Shared studio root document holding access mode, QTV approval mode, and skin display order."
+    },
+    "/workspaces/{workspaceId}/invites/{inviteEmail}": {
+      "schema": { "$ref": "#/entities/WorkspaceInvite" },
+      "description": "Invited collaborator Gmail entries isolated from public/other users."
+    },
+    "/workspaces/{workspaceId}/skins/{skinId}": {
+      "schema": { "$ref": "#/entities/SkinItem" },
+      "description": "Individual skin documents inside the shared studio."
+    },
+    "/workspaces/{workspaceId}/characters/{charId}": {
+      "schema": { "$ref": "#/entities/CharacterItem" },
+      "description": "Character profile documents inside the shared studio."
+    },
+    "/workspaces/{workspaceId}/weapons/{weaponId}": {
+      "schema": { "$ref": "#/entities/WeaponItem" },
+      "description": "Weapon catalog documents inside the shared studio."
+    },
+    "/workspaces/{workspaceId}/combos/{comboId}": {
+      "schema": { "$ref": "#/entities/SkinComboItem" },
+      "description": "Two-skin bundle documents inside the shared studio."
+    },
+    "/workspaces/{workspaceId}/banners/{bannerId}": {
+      "schema": { "$ref": "#/entities/GachaBannerItem" },
+      "description": "Gacha banner documents inside the shared studio."
+    },
+    "/workspaces/{workspaceId}/news/{slideId}": {
+      "schema": { "$ref": "#/entities/NewsSlideItem" },
+      "description": "News carousel slide documents inside the shared studio."
+    },
+    "/workspaces/{workspaceId}/plotArcs/{arcId}": {
+      "schema": { "$ref": "#/entities/PlotArcItem" },
+      "description": "Biên Niên story arc documents inside the shared studio."
+    },
+    "/workspaces/{workspaceId}/plotNodes/{nodeId}": {
+      "schema": { "$ref": "#/entities/PlotNodeItem" },
+      "description": "Biên Niên chapter/branch node documents inside the shared studio."
+    },
+    "/workspaces/{workspaceId}/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/WorkspaceSubmission" },
+      "description": "Contributor proposals queued for QTV approval before going live in the shared studio."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserGachaState" },
+      "description": "User-private wallet and unlocked skins."
+    }
+  }
+}

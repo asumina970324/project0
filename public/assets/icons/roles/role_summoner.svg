@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Summoner: stepped summoning portal arch + overlapping horned dragon diamond crest at bottom-right -->
+  <path
+    fill="#161B26"
+    d="M28.8 10.5 L20.2 18.8 L20.2 29.5 L14.5 35.2 L14.5 45.2 L6.5 51.8 L28.2 51.8 L28.2 47.8 L19.8 47.8 L19.8 37.8 L24.6 33 L24.6 21.4 L28.8 17.2 Z"
+  />
+  <path
+    fill="#161B26"
+    d="M35.2 10.5 L43.8 18.8 L43.8 29.5 L48.2 33.8 L44.5 37.5 L44.2 33 L39.4 33 L39.4 21.4 L35.2 17.2 Z"
+  />
+  <path
+    fill="#161B26"
+    d="M28.8 21 L26 23.8 L26 42.5 L22.2 42.5 L22.2 45.8 L29.6 45.8 L29.6 21 Z"
+  />
+  <path
+    fill="#161B26"
+    d="M35.2 21 L38 23.8 L38 34.2 L34.4 34.2 L34.4 21 Z"
+  />
+  <!-- Bottom-right horned creature diamond emblem -->
+  <path
+    fill="#161B26"
+    fill-rule="evenodd"
+    clip-rule="evenodd"
+    d="M44 33.5 L57.5 44.5 L44 58.2 L30.5 44.5 Z
+       M34.2 42.2 L37.8 39.2 L42.4 42.6 L45.6 42.6 L50.2 39.2 L53.8 42.2 L48.6 47.5 L44 54.4 L39.4 47.5 Z"
+  />
+  <path
+    fill="#161B26"
+    d="M44 41.8 L47.2 45 L44 51.5 L40.8 45 Z"
+  />
+</svg>

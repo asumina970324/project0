@@ -1,0 +1,971 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Primitive Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailId(emailId) {
+      return emailId is string
+        && emailId.size() >= 3
+        && emailId.size() <= 160
+        && emailId.matches('^[^/\\s]+@[^/\\s]+\\.[^/\\s]+$');
+    }
+
+    function isVerifiedSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function hasAuthEmail() {
+      return request.auth != null && request.auth.token.email is string;
+    }
+
+    function authEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isAdmin() {
+      return isVerifiedSignedIn() && (
+        (hasAuthEmail() && authEmailLower() == 'asumina970324@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, key, minVal) {
+      return !(key in data) || data[key] == null || (data[key] is number && data[key] >= minVal);
+    }
+
+    function isValidStringList(listVal, maxItems) {
+      return listVal is list
+        && listVal.size() <= maxItems
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 128));
+    }
+
+    function isValidBondList(listVal) {
+      return listVal is list
+        && listVal.size() <= 20
+        && (listVal.size() == 0 || listVal[0] is map);
+    }
+
+    function isValidStatList(listVal) {
+      return listVal is list
+        && listVal.size() <= 10
+        && (listVal.size() == 0 || (
+          listVal[0] is map
+          && listVal[0].keys().hasAll(['label', 'value'])
+          && listVal[0].keys().hasOnly(['label', 'value'])
+          && listVal[0].label is string && listVal[0].label.size() >= 1 && listVal[0].label.size() <= 50
+          && listVal[0].value is string && listVal[0].value.size() >= 1 && listVal[0].value.size() <= 40
+        ));
+    }
+
+    function isValidCharacterKit(kit) {
+      return kit is map
+        && kit.keys().hasOnly(['stats', 'bonusStats', 'skills', 'talents', 'eidolons'])
+        && (!('stats' in kit) || kit.stats == null || (kit.stats is list && kit.stats.size() <= 16))
+        && (!('bonusStats' in kit) || kit.bonusStats == null || (kit.bonusStats is list && kit.bonusStats.size() <= 10))
+        && (!('skills' in kit) || kit.skills == null || (kit.skills is list && kit.skills.size() <= 10))
+        && (!('talents' in kit) || kit.talents == null || (kit.talents is list && kit.talents.size() <= 8))
+        && (!('eidolons' in kit) || kit.eidolons == null || (kit.eidolons is list && kit.eidolons.size() <= 6));
+    }
+
+    function isValidTeamList(listVal) {
+      return listVal is list
+        && listVal.size() <= 6
+        && (listVal.size() == 0 || listVal[0] is map);
+    }
+
+    function isValidElementFormList(listVal) {
+      return listVal is list
+        && listVal.size() <= 7
+        && (listVal.size() == 0 || listVal[0] is map);
+    }
+
+    function isValidDuoPartnerList(listVal) {
+      return listVal is list
+        && listVal.size() <= 2
+        && (listVal.size() == 0 || listVal[0] is map);
+    }
+
+    function workspaceDoc(workspaceId) {
+      return get(/databases/$(database)/documents/workspaces/$(workspaceId));
+    }
+
+    function isWorkspaceOwnerOrAdmin(workspaceId) {
+      return isVerifiedSignedIn() && (
+        isAdmin() ||
+        (exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+          workspaceDoc(workspaceId).data.ownerUid == request.auth.uid)
+      );
+    }
+
+    function isWorkspaceContributor(workspaceId) {
+      return isVerifiedSignedIn() && (
+        isAdmin() ||
+        (exists(/databases/$(database)/documents/workspaces/$(workspaceId)) && (
+          workspaceDoc(workspaceId).data.ownerUid == request.auth.uid ||
+          workspaceDoc(workspaceId).data.openEditForSignedIn == true ||
+          (hasAuthEmail() &&
+            exists(/databases/$(database)/documents/workspaces/$(workspaceId)/invites/$(authEmailLower())))
+        ))
+      );
+    }
+
+    function isWorkspaceDirectEditor(workspaceId) {
+      return isVerifiedSignedIn() && (
+        isAdmin() ||
+        (exists(/databases/$(database)/documents/workspaces/$(workspaceId)) && (
+          workspaceDoc(workspaceId).data.ownerUid == request.auth.uid ||
+          (
+            ('requireApproval' in workspaceDoc(workspaceId).data &&
+              workspaceDoc(workspaceId).data.requireApproval == false) &&
+            (
+              workspaceDoc(workspaceId).data.openEditForSignedIn == true ||
+              (hasAuthEmail() &&
+                exists(/databases/$(database)/documents/workspaces/$(workspaceId)/invites/$(authEmailLower())))
+            )
+          )
+        ))
+      );
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidWorkspace(data) {
+      return data.keys().hasAll(['name', 'ownerUid', 'openEditForSignedIn', 'skinOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'ownerUid', 'openEditForSignedIn', 'requireApproval', 'skinOrder', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.openEditForSignedIn is bool
+        && (!('requireApproval' in data) || data.requireApproval == null || data.requireApproval is bool)
+        && isValidStringList(data.skinOrder, 200)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvite(data, workspaceId, inviteEmail) {
+      return data.keys().hasAll(['email', 'workspaceId', 'addedByUid', 'createdAt'])
+        && data.keys().hasOnly(['email', 'workspaceId', 'addedByUid', 'createdAt'])
+        && isValidEmailId(data.email)
+        && data.email == inviteEmail
+        && data.workspaceId is string && data.workspaceId == workspaceId && data.workspaceId.size() <= 128
+        && data.addedByUid is string && data.addedByUid == request.auth.uid && data.addedByUid.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSkin(data, workspaceId, skinId) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'name', 'character', 'theme', 'tier',
+          'acquisitionType', 'priceAmount', 'priceCurrency', 'imageUrl',
+          'tagline', 'description', 'releaseDate', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'name', 'character', 'theme', 'tier',
+          'acquisitionType', 'priceAmount', 'originalPrice', 'discountEndLabel',
+          'priceCurrency', 'gachaPointCost', 'bannerId', 'imageUrl', 'splashUrl',
+          'tagline', 'description', 'effectSummary', 'versionAdded', 'releaseDate',
+          'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == skinId && isValidId(data.id)
+        && data.workspaceId is string && data.workspaceId == workspaceId && isValidId(data.workspaceId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.character is string && data.character.size() >= 1 && data.character.size() <= 80
+        && data.theme is string && data.theme.size() >= 1 && data.theme.size() <= 80
+        && (data.tier == 4 || data.tier == 5)
+        && data.acquisitionType in ['normal', 'special', 'gacha', 'free']
+        && data.priceAmount is number && data.priceAmount >= 0
+        && isOptionalNumber(data, 'originalPrice', 0)
+        && isOptionalString(data, 'discountEndLabel', 80)
+        && data.priceCurrency in ['stone_normal', 'stone_star', 'ticket_normal', 'ticket_limit', 'gacha_points']
+        && isOptionalNumber(data, 'gachaPointCost', 0)
+        && isOptionalString(data, 'bannerId', 128)
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 850000
+        && isOptionalString(data, 'splashUrl', 850000)
+        && data.tagline is string && data.tagline.size() <= 300
+        && data.description is string && data.description.size() <= 2000
+        && isOptionalString(data, 'effectSummary', 240)
+        && isOptionalString(data, 'versionAdded', 40)
+        && data.releaseDate is string && data.releaseDate.size() <= 40
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid && data.updatedByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCharacter(data, workspaceId, charId) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'name', 'title', 'rarity', 'element', 'role',
+          'faction', 'cv', 'birthday', 'avatarUrl', 'bio', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'name', 'title', 'rarity', 'element', 'elementKey', 'role', 'combatRoleKey',
+          'characterKind', 'elementForms', 'duoPartners',
+          'faction', 'nation', 'species', 'versionAdded', 'cv', 'birthday', 'avatarUrl', 'e6ImageUrl', 'bio',
+          'bonds', 'recommendedTeams', 'recommendedWeaponIds', 'kit', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == charId
+        && data.workspaceId is string && data.workspaceId == workspaceId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.title is string && data.title.size() <= 120
+        && (data.rarity == 4 || data.rarity == 5)
+        && data.element is string && data.element.size() <= 60
+        && (!('elementKey' in data) || data.elementKey == null || data.elementKey in ['fire', 'lightning', 'earth', 'nature', 'ice', 'water', 'quantum'])
+        && data.role is string && data.role.size() <= 80
+        && (!('combatRoleKey' in data) || data.combatRoleKey == null || data.combatRoleKey in ['attacker', 'defender', 'summoner', 'debuffer', 'allrounder', 'speeder', 'supporter'])
+        && (!('characterKind' in data) || data.characterKind == null || data.characterKind in ['standard', 'protagonist', 'duo'])
+        && (!('elementForms' in data) || data.elementForms == null || isValidElementFormList(data.elementForms))
+        && (!('duoPartners' in data) || data.duoPartners == null || isValidDuoPartnerList(data.duoPartners))
+        && data.faction is string && data.faction.size() <= 80
+        && isOptionalString(data, 'nation', 80)
+        && isOptionalString(data, 'species', 80)
+        && isOptionalString(data, 'versionAdded', 40)
+        && data.cv is string && data.cv.size() <= 80
+        && data.birthday is string && data.birthday.size() <= 40
+        && data.avatarUrl is string && data.avatarUrl.size() <= 850000
+        && isOptionalString(data, 'e6ImageUrl', 850000)
+        && data.bio is string && data.bio.size() <= 1500
+        && (!('bonds' in data) || data.bonds == null || isValidBondList(data.bonds))
+        && (!('recommendedTeams' in data) || data.recommendedTeams == null || isValidTeamList(data.recommendedTeams))
+        && (!('recommendedWeaponIds' in data) || data.recommendedWeaponIds == null || isValidStringList(data.recommendedWeaponIds, 6))
+        && (!('kit' in data) || data.kit == null || isValidCharacterKit(data.kit))
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid && data.updatedByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWeapon(data, workspaceId, weaponId) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'name', 'rarity', 'weaponType', 'imageUrl',
+          'stats', 'passiveDescription', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'name', 'rarity', 'weaponType', 'combatRoleKey', 'elementKey',
+          'signatureCharacter', 'versionAdded', 'imageUrl', 'stats', 'passiveName',
+          'passiveDescription', 'description', 'releaseDate', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == weaponId && isValidId(data.id)
+        && data.workspaceId is string && data.workspaceId == workspaceId && isValidId(data.workspaceId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (data.rarity == 3 || data.rarity == 4 || data.rarity == 5)
+        && data.weaponType is string && data.weaponType.size() >= 1 && data.weaponType.size() <= 60
+        && (!('combatRoleKey' in data) || data.combatRoleKey == null || data.combatRoleKey in ['attacker', 'defender', 'summoner', 'debuffer', 'allrounder', 'speeder', 'supporter'])
+        && (!('elementKey' in data) || data.elementKey == null || data.elementKey in ['fire', 'lightning', 'earth', 'nature', 'ice', 'water', 'quantum'])
+        && isOptionalString(data, 'signatureCharacter', 80)
+        && isOptionalString(data, 'versionAdded', 40)
+        && data.imageUrl is string && data.imageUrl.size() <= 850000
+        && isValidStatList(data.stats)
+        && isOptionalString(data, 'passiveName', 120)
+        && data.passiveDescription is string && data.passiveDescription.size() <= 2000
+        && isOptionalString(data, 'description', 1200)
+        && isOptionalString(data, 'releaseDate', 40)
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid && data.updatedByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCombo(data, workspaceId, comboId) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'title', 'description', 'skinIds', 'priceCurrency',
+          'comboPrice', 'originalTotalPrice', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'title', 'description', 'skinIds', 'priceCurrency',
+          'comboPrice', 'originalTotalPrice', 'badgeLabel', 'discountEndLabel',
+          'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == comboId && isValidId(data.id)
+        && data.workspaceId is string && data.workspaceId == workspaceId && isValidId(data.workspaceId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.description is string && data.description.size() <= 1000
+        && data.skinIds is list && data.skinIds.size() == 2
+        && data.skinIds[0] is string && data.skinIds[0].size() <= 128
+        && data.skinIds[1] is string && data.skinIds[1].size() <= 128
+        && data.priceCurrency in ['stone_normal', 'stone_star']
+        && data.comboPrice is number && data.comboPrice >= 0
+        && data.originalTotalPrice is number && data.originalTotalPrice >= 0
+        && isOptionalString(data, 'badgeLabel', 60)
+        && isOptionalString(data, 'discountEndLabel', 80)
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid && data.updatedByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBanner(data, workspaceId, bannerId) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'title', 'subtitle', 'period', 'kind', 'featuredSkinIds',
+          'heroImageUrl', 'accentFrom', 'accentTo', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'title', 'subtitle', 'period', 'kind', 'featuredSkinIds',
+          'heroImageUrl', 'accentFrom', 'accentTo', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == bannerId && isValidId(data.id)
+        && data.workspaceId is string && data.workspaceId == workspaceId && isValidId(data.workspaceId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.subtitle is string && data.subtitle.size() <= 300
+        && data.period is string && data.period.size() <= 80
+        && data.kind in ['limit', 'normal']
+        && isValidStringList(data.featuredSkinIds, 100)
+        && data.heroImageUrl is string && data.heroImageUrl.size() >= 1 && data.heroImageUrl.size() <= 850000
+        && data.accentFrom is string && data.accentFrom.size() <= 32
+        && data.accentTo is string && data.accentTo.size() <= 32
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid && data.updatedByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNewsSlide(data, workspaceId, slideId) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'kicker', 'title', 'subtitle', 'dateLabel', 'imageUrl',
+          'actionLabel', 'targetTab', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'kicker', 'title', 'subtitle', 'dateLabel', 'imageUrl',
+          'actionLabel', 'targetTab', 'targetBannerId', 'targetSkinId',
+          'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == slideId && isValidId(data.id)
+        && data.workspaceId is string && data.workspaceId == workspaceId && isValidId(data.workspaceId)
+        && data.kicker is string && data.kicker.size() <= 120
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.subtitle is string && data.subtitle.size() <= 500
+        && data.dateLabel is string && data.dateLabel.size() <= 80
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 850000
+        && data.actionLabel is string && data.actionLabel.size() <= 60
+        && data.targetTab in ['recommended', 'shop', 'skins', 'gacha', 'characters', 'weapons', 'atlas']
+        && isOptionalString(data, 'targetBannerId', 128)
+        && isOptionalString(data, 'targetSkinId', 128)
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid && data.updatedByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlotArc(data, workspaceId, arcId) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'title', 'order', 'updatedAtMs',
+          'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'title', 'subtitle', 'versionRange', 'order',
+          'description', 'updatedAtMs', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == arcId && isValidId(data.id)
+        && data.workspaceId is string && data.workspaceId == workspaceId && isValidId(data.workspaceId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && isOptionalString(data, 'subtitle', 160)
+        && isOptionalString(data, 'versionRange', 60)
+        && data.order is number
+        && isOptionalString(data, 'description', 1000)
+        && data.updatedAtMs is number && data.updatedAtMs >= 0
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid && data.updatedByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlotNode(data, workspaceId, nodeId) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'arcId', 'kind', 'title', 'summary',
+          'order', 'updatedAtMs', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'arcId', 'parentId', 'kind', 'branchSide',
+          'title', 'versionLabel', 'subtitle', 'summary', 'keyBeats',
+          'featuredCharacters', 'imageUrl', 'order', 'isHighlight',
+          'updatedAtMs', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == nodeId && isValidId(data.id)
+        && data.workspaceId is string && data.workspaceId == workspaceId && isValidId(data.workspaceId)
+        && data.arcId is string && isValidId(data.arcId)
+        && (!('parentId' in data) || data.parentId == null || (data.parentId is string && data.parentId.size() <= 128))
+        && data.kind in ['main', 'side', 'character', 'event', 'landmark']
+        && (!('branchSide' in data) || data.branchSide == null || data.branchSide in ['below', 'above'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && isOptionalString(data, 'versionLabel', 40)
+        && isOptionalString(data, 'subtitle', 160)
+        && data.summary is string && data.summary.size() <= 6000
+        && (!('keyBeats' in data) || data.keyBeats == null || (data.keyBeats is list && data.keyBeats.size() <= 60))
+        && (!('featuredCharacters' in data) || data.featuredCharacters == null || (data.featuredCharacters is list && data.featuredCharacters.size() <= 16))
+        && isOptionalString(data, 'imageUrl', 850000)
+        && data.order is number
+        && (!('isHighlight' in data) || data.isHighlight == null || data.isHighlight is bool)
+        && data.updatedAtMs is number && data.updatedAtMs >= 0
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid && data.updatedByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubmission(data, workspaceId, submissionId) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'entityType', 'action', 'targetId',
+          'title', 'summary', 'payload', 'status', 'authorUid',
+          'authorName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'entityType', 'action', 'targetId',
+          'title', 'summary', 'payload', 'previousName', 'status',
+          'authorUid', 'authorName', 'reviewNote', 'reviewedByUid',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == submissionId && isValidId(data.id)
+        && data.workspaceId is string && data.workspaceId == workspaceId && isValidId(data.workspaceId)
+        && data.entityType in ['skin', 'character', 'weapon', 'combo', 'banner', 'news']
+        && data.action == 'upsert'
+        && data.targetId is string && isValidId(data.targetId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.summary is string && data.summary.size() <= 300
+        && data.payload is map && data.payload.keys().size() >= 1 && data.payload.keys().size() <= 30
+        && isOptionalString(data, 'previousName', 80)
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && isOptionalString(data, 'reviewNote', 300)
+        && isOptionalString(data, 'reviewedByUid', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWallet(w) {
+      return w is map
+        && w.keys().hasAll(['stoneNormal', 'stoneStar', 'ticketNormal', 'ticketLimit', 'gachaPoints'])
+        && w.keys().hasOnly(['stoneNormal', 'stoneStar', 'ticketNormal', 'ticketLimit', 'gachaPoints'])
+        && w.stoneNormal is number && w.stoneNormal >= 0
+        && w.stoneStar is number && w.stoneStar >= 0
+        && w.ticketNormal is number && w.ticketNormal >= 0
+        && w.ticketLimit is number && w.ticketLimit >= 0
+        && w.gachaPoints is number && w.gachaPoints >= 0;
+    }
+
+    function isValidUserGachaState(data) {
+      return data.keys().hasAll([
+          'wallet', 'ownedSkinIds', 'totalRolls', 'pity4', 'pity5',
+          'claimedMilestones', 'boxPurchaseCounts', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'wallet', 'ownedSkinIds', 'totalRolls', 'pity4', 'pity5',
+          'claimedMilestones', 'boxPurchaseCounts', 'updatedAt'
+        ])
+        && isValidWallet(data.wallet)
+        && isValidStringList(data.ownedSkinIds, 500)
+        && data.totalRolls is number && data.totalRolls >= 0
+        && data.pity4 is number && data.pity4 >= 0
+        && data.pity5 is number && data.pity5 >= 0
+        && data.claimedMilestones is list && data.claimedMilestones.size() <= 50
+        && data.boxPurchaseCounts is map && data.boxPurchaseCounts.size() <= 50
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /admins/{adminUid} {
+      allow get: if isVerifiedSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    match /workspaces/{workspaceId} {
+      allow get: if isVerifiedSignedIn() && isValidId(workspaceId) && (
+        resource == null ||
+        isAdmin() ||
+        (resource != null && (
+          existing().ownerUid == request.auth.uid ||
+          existing().openEditForSignedIn == true ||
+          (hasAuthEmail() &&
+            exists(/databases/$(database)/documents/workspaces/$(workspaceId)/invites/$(authEmailLower())))
+        ))
+      );
+      allow list: if false;
+
+      allow create: if isVerifiedSignedIn()
+        && isValidId(workspaceId)
+        && (workspaceId != 'main-studio' || isAdmin())
+        && isValidWorkspace(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedSignedIn()
+        && isValidId(workspaceId)
+        && resource != null
+        && isValidWorkspace(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          ((existing().ownerUid == request.auth.uid || isAdmin()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'openEditForSignedIn', 'requireApproval', 'skinOrder', 'updatedAt'])) ||
+          ((('requireApproval' in existing() && existing().requireApproval == false) &&
+              (existing().openEditForSignedIn == true ||
+                (hasAuthEmail() &&
+                  exists(/databases/$(database)/documents/workspaces/$(workspaceId)/invites/$(authEmailLower()))))) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['skinOrder', 'updatedAt']))
+        );
+
+      allow delete: if isVerifiedSignedIn()
+        && isValidId(workspaceId)
+        && resource != null
+        && (existing().ownerUid == request.auth.uid || isAdmin());
+
+      match /invites/{inviteEmail} {
+        allow get: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidEmailId(inviteEmail)
+          && (
+            isWorkspaceOwnerOrAdmin(workspaceId) ||
+            (hasAuthEmail() && authEmailLower() == inviteEmail.lower())
+          );
+
+        allow list: if isVerifiedSignedIn()
+          && resource.data.workspaceId == workspaceId
+          && isWorkspaceOwnerOrAdmin(workspaceId);
+
+        allow create: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidEmailId(inviteEmail)
+          && isValidInvite(incoming(), workspaceId, inviteEmail)
+          && isWorkspaceOwnerOrAdmin(workspaceId)
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidEmailId(inviteEmail)
+          && isWorkspaceOwnerOrAdmin(workspaceId);
+      }
+
+      match /skins/{skinId} {
+        allow get: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(skinId)
+          && isWorkspaceContributor(workspaceId);
+
+        allow list: if isVerifiedSignedIn()
+          && resource.data.workspaceId == workspaceId
+          && isWorkspaceContributor(workspaceId);
+
+        allow create: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(skinId)
+          && isValidSkin(incoming(), workspaceId, skinId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceDirectEditor(workspaceId);
+
+        allow update: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(skinId)
+          && isValidSkin(incoming(), workspaceId, skinId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'character', 'theme', 'tier', 'acquisitionType', 'priceAmount',
+            'originalPrice', 'discountEndLabel', 'priceCurrency', 'gachaPointCost',
+            'bannerId', 'imageUrl', 'splashUrl', 'tagline', 'description',
+            'effectSummary', 'versionAdded', 'releaseDate', 'updatedByUid', 'updatedAt'
+          ])
+          && isWorkspaceDirectEditor(workspaceId);
+
+        allow delete: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(skinId)
+          && isWorkspaceDirectEditor(workspaceId);
+      }
+
+      match /characters/{charId} {
+        allow get: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(charId)
+          && isWorkspaceContributor(workspaceId);
+
+        allow list: if isVerifiedSignedIn()
+          && resource.data.workspaceId == workspaceId
+          && isWorkspaceContributor(workspaceId);
+
+        allow create: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(charId)
+          && isValidCharacter(incoming(), workspaceId, charId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceDirectEditor(workspaceId);
+
+        allow update: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(charId)
+          && isWorkspaceDirectEditor(workspaceId)
+          && isValidCharacter(incoming(), workspaceId, charId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'title', 'rarity', 'element', 'elementKey', 'role', 'combatRoleKey',
+            'characterKind', 'elementForms', 'duoPartners', 'faction',
+            'nation', 'species', 'versionAdded', 'cv', 'birthday', 'avatarUrl', 'e6ImageUrl', 'bio',
+            'bonds', 'recommendedTeams', 'recommendedWeaponIds', 'kit', 'updatedByUid', 'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(charId)
+          && isWorkspaceDirectEditor(workspaceId);
+      }
+
+      match /weapons/{weaponId} {
+        allow get: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(weaponId)
+          && isWorkspaceContributor(workspaceId);
+
+        allow list: if isVerifiedSignedIn()
+          && resource.data.workspaceId == workspaceId
+          && isWorkspaceContributor(workspaceId);
+
+        allow create: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(weaponId)
+          && isValidWeapon(incoming(), workspaceId, weaponId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceDirectEditor(workspaceId);
+
+        allow update: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(weaponId)
+          && isValidWeapon(incoming(), workspaceId, weaponId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'rarity', 'weaponType', 'combatRoleKey', 'elementKey', 'signatureCharacter',
+            'versionAdded', 'imageUrl', 'stats', 'passiveName', 'passiveDescription',
+            'description', 'releaseDate', 'updatedByUid', 'updatedAt'
+          ])
+          && isWorkspaceDirectEditor(workspaceId);
+
+        allow delete: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(weaponId)
+          && isWorkspaceDirectEditor(workspaceId);
+      }
+
+      match /combos/{comboId} {
+        allow get: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(comboId)
+          && isWorkspaceContributor(workspaceId);
+
+        allow list: if isVerifiedSignedIn()
+          && resource.data.workspaceId == workspaceId
+          && isWorkspaceContributor(workspaceId);
+
+        allow create: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(comboId)
+          && isValidCombo(incoming(), workspaceId, comboId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceDirectEditor(workspaceId);
+
+        allow update: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(comboId)
+          && isValidCombo(incoming(), workspaceId, comboId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'skinIds', 'priceCurrency', 'comboPrice',
+            'originalTotalPrice', 'badgeLabel', 'discountEndLabel', 'updatedByUid', 'updatedAt'
+          ])
+          && isWorkspaceDirectEditor(workspaceId);
+
+        allow delete: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(comboId)
+          && isWorkspaceDirectEditor(workspaceId);
+      }
+
+      match /banners/{bannerId} {
+        allow get: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(bannerId)
+          && isWorkspaceContributor(workspaceId);
+
+        allow list: if isVerifiedSignedIn()
+          && resource.data.workspaceId == workspaceId
+          && isWorkspaceContributor(workspaceId);
+
+        allow create: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(bannerId)
+          && isValidBanner(incoming(), workspaceId, bannerId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceDirectEditor(workspaceId);
+
+        allow update: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(bannerId)
+          && isValidBanner(incoming(), workspaceId, bannerId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'subtitle', 'period', 'kind', 'featuredSkinIds',
+            'heroImageUrl', 'accentFrom', 'accentTo', 'updatedByUid', 'updatedAt'
+          ])
+          && isWorkspaceDirectEditor(workspaceId);
+
+        allow delete: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(bannerId)
+          && isWorkspaceDirectEditor(workspaceId);
+      }
+
+      match /news/{slideId} {
+        allow get: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(slideId)
+          && isWorkspaceContributor(workspaceId);
+
+        allow list: if isVerifiedSignedIn()
+          && resource.data.workspaceId == workspaceId
+          && isWorkspaceContributor(workspaceId);
+
+        allow create: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(slideId)
+          && isValidNewsSlide(incoming(), workspaceId, slideId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceDirectEditor(workspaceId);
+
+        allow update: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(slideId)
+          && isValidNewsSlide(incoming(), workspaceId, slideId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'kicker', 'title', 'subtitle', 'dateLabel', 'imageUrl', 'actionLabel',
+            'targetTab', 'targetBannerId', 'targetSkinId', 'updatedByUid', 'updatedAt'
+          ])
+          && isWorkspaceDirectEditor(workspaceId);
+
+        allow delete: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(slideId)
+          && isWorkspaceDirectEditor(workspaceId);
+      }
+
+      match /plotArcs/{arcId} {
+        allow get: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(arcId)
+          && isWorkspaceContributor(workspaceId);
+
+        allow list: if isVerifiedSignedIn()
+          && resource.data.workspaceId == workspaceId
+          && isWorkspaceContributor(workspaceId);
+
+        allow create: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(arcId)
+          && isValidPlotArc(incoming(), workspaceId, arcId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceDirectEditor(workspaceId);
+
+        allow update: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(arcId)
+          && isValidPlotArc(incoming(), workspaceId, arcId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'subtitle', 'versionRange', 'order', 'description',
+            'updatedAtMs', 'updatedByUid', 'updatedAt'
+          ])
+          && isWorkspaceDirectEditor(workspaceId);
+
+        allow delete: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(arcId)
+          && isWorkspaceDirectEditor(workspaceId);
+      }
+
+      match /plotNodes/{nodeId} {
+        allow get: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(nodeId)
+          && isWorkspaceContributor(workspaceId);
+
+        allow list: if isVerifiedSignedIn()
+          && resource.data.workspaceId == workspaceId
+          && isWorkspaceContributor(workspaceId);
+
+        allow create: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(nodeId)
+          && isValidPlotNode(incoming(), workspaceId, nodeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceDirectEditor(workspaceId);
+
+        allow update: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(nodeId)
+          && isValidPlotNode(incoming(), workspaceId, nodeId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'arcId', 'parentId', 'kind', 'branchSide', 'title', 'versionLabel',
+            'subtitle', 'summary', 'keyBeats', 'featuredCharacters', 'imageUrl',
+            'order', 'isHighlight', 'updatedAtMs', 'updatedByUid', 'updatedAt'
+          ])
+          && isWorkspaceDirectEditor(workspaceId);
+
+        allow delete: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(nodeId)
+          && isWorkspaceDirectEditor(workspaceId);
+      }
+
+      match /submissions/{submissionId} {
+        allow get: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(submissionId)
+          && (
+            (resource == null && isWorkspaceContributor(workspaceId)) ||
+            (resource != null && (
+              isWorkspaceOwnerOrAdmin(workspaceId) ||
+              (isWorkspaceContributor(workspaceId) && existing().authorUid == request.auth.uid)
+            ))
+          );
+
+        allow list: if isVerifiedSignedIn()
+          && resource.data.workspaceId == workspaceId
+          && (
+            isWorkspaceOwnerOrAdmin(workspaceId) ||
+            (isWorkspaceContributor(workspaceId) && resource.data.authorUid == request.auth.uid)
+          );
+
+        allow create: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(submissionId)
+          && isValidSubmission(incoming(), workspaceId, submissionId)
+          && incoming().authorUid == request.auth.uid
+          && incoming().status == 'pending'
+          && !('reviewedByUid' in incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceContributor(workspaceId);
+
+        allow update: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(submissionId)
+          && resource != null
+          && isValidSubmission(incoming(), workspaceId, submissionId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().entityType == existing().entityType
+          && incoming().action == existing().action
+          && incoming().targetId == existing().targetId
+          && incoming().authorUid == existing().authorUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (
+              isWorkspaceOwnerOrAdmin(workspaceId) &&
+              (existing().status == 'pending' || isAdmin()) &&
+              incoming().status in ['pending', 'approved', 'rejected'] &&
+              incoming().reviewedByUid == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'reviewNote', 'reviewedByUid', 'updatedAt'
+              ])
+            ) ||
+            (
+              isWorkspaceContributor(workspaceId) &&
+              existing().authorUid == request.auth.uid &&
+              existing().status == 'pending' &&
+              incoming().status == 'pending' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'summary', 'payload', 'previousName', 'authorName', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(submissionId)
+          && resource != null
+          && (
+            isWorkspaceOwnerOrAdmin(workspaceId) ||
+            (existing().authorUid == request.auth.uid && existing().status != 'approved')
+          );
+      }
+    }
+
+    match /users/{userId}/private/{docId} {
+      allow get: if isVerifiedSignedIn()
+        && isValidId(userId)
+        && isValidId(docId)
+        && request.auth.uid == userId;
+
+      allow list: if false;
+
+      allow create: if isVerifiedSignedIn()
+        && isValidId(userId)
+        && isValidId(docId)
+        && docId == 'gachaState'
+        && request.auth.uid == userId
+        && isValidUserGachaState(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedSignedIn()
+        && isValidId(userId)
+        && isValidId(docId)
+        && docId == 'gachaState'
+        && request.auth.uid == userId
+        && isValidUserGachaState(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'wallet', 'ownedSkinIds', 'totalRolls', 'pity4', 'pity5',
+          'claimedMilestones', 'boxPurchaseCounts', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedSignedIn()
+        && isValidId(userId)
+        && isValidId(docId)
+        && request.auth.uid == userId;
+    }
+  }
+}
