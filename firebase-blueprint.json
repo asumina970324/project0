@@ -105,7 +105,8 @@
           "maxLength": 80
         },
         "tier": {
-          "type": "number"
+          "type": "string",
+          "description": "Numeric 4 or 5, or 'crystal' for Crystal-tier skins."
         },
         "acquisitionType": {
           "type": "string",
@@ -123,7 +124,7 @@
         },
         "priceCurrency": {
           "type": "string",
-          "enum": ["stone_normal", "stone_star", "ticket_normal", "ticket_limit", "gacha_points"]
+          "enum": ["stone_normal", "stone_star", "ticket_normal", "ticket_limit", "gacha_points", "stone_purple", "crystal_gem", "crystal_shards"]
         },
         "gachaPointCost": {
           "type": "number"
@@ -131,6 +132,13 @@
         "bannerId": {
           "type": "string",
           "maxLength": 128
+        },
+        "specialTag": {
+          "type": "string",
+          "enum": ["crystal"]
+        },
+        "crystalGemCost": {
+          "type": "number"
         },
         "imageUrl": {
           "type": "string",
@@ -633,7 +641,7 @@
         },
         "targetTab": {
           "type": "string",
-          "enum": ["recommended", "shop", "skins", "gacha", "characters", "weapons"]
+          "enum": ["recommended", "shop", "skins", "gacha", "crystal", "characters", "weapons", "atlas"]
         },
         "targetBannerId": {
           "type": "string",
@@ -790,6 +798,24 @@
           "type": "array"
         },
         "boxPurchaseCounts": {
+          "type": "object"
+        },
+        "crystalPity": {
+          "type": "number"
+        },
+        "crystalTotalRolls": {
+          "type": "number"
+        },
+        "crystalChestCount": {
+          "type": "number"
+        },
+        "crystalChestPicks": {
+          "type": "object"
+        },
+        "crystalPoolSkinIds": {
+          "type": "array"
+        },
+        "crystalMaterials": {
           "type": "object"
         },
         "updatedAt": {

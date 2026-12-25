@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, Crown, FastForward, Sparkles, Star, Ticket, X } from 'lucide-react';
+import { Clock, Crown, FastForward, Gem, Gift, Sparkles, Star, Ticket, X } from 'lucide-react';
+import { CRYSTAL_GEM_ICON, CRYSTAL_SHARDS_ICON, CURRENCY_META } from '../data/seedData';
 import { GachaBanner, GachaPullItem, GachaRollSummary, Skin } from '../types';
 import { resolveBannerTicketTheme } from '../utils/gachaTicketTheme';
+import { CutoutImage } from './CutoutImage';
 import {
   playCardFlip,
   playClockStrike,
@@ -566,7 +568,14 @@ export const GachaRevealModal: React.FC<GachaRevealModalProps> = ({
                     className="flex items-center justify-between text-[10px] font-mono pt-1 border-t border-amber-100"
                     style={{ color: bannerTheme.accentTextHex }}
                   >
-                    <span>NO. 00{summary.pulls.length === 10 ? '10' : '01'}</span>
+                    <span>
+                      NO. 00
+                      {summary.pulls.length === 10
+                        ? '10'
+                        : summary.pulls.length === 5
+                          ? '05'
+                          : '01'}
+                    </span>
                     <span>CHẠM ĐỂ XÉ VÉ ▸</span>
                   </div>
                 </div>
@@ -592,7 +601,11 @@ export const GachaRevealModal: React.FC<GachaRevealModalProps> = ({
                 <div className="w-full h-full rounded-xl bg-slate-950/20 backdrop-blur-xs border border-white/45 flex flex-col items-center justify-center p-2 gap-1.5">
                   <Clock className="w-7 h-7 text-white drop-shadow" />
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-white drop-shadow">
-                    {summary.pulls.length === 10 ? '×10 ROLL' : '×1 ROLL'}
+                    {summary.pulls.length === 10
+                      ? '×10 ROLL'
+                      : summary.pulls.length === 5
+                        ? '×5 ROLL'
+                        : '×1 ROLL'}
                   </span>
                   <span className="text-[9px] font-semibold text-white/95">
                     Mở Khóa
@@ -827,7 +840,9 @@ export const GachaRevealModal: React.FC<GachaRevealModalProps> = ({
               <Crown className="w-3.5 h-3.5 text-amber-200" />
               <span>
                 {currentSkinSpot.isDuplicateSkin
-                  ? `TRÙNG SKIN · +${currentSkinSpot.pointsEarned} HUY HIỆU`
+                  ? summary.isCrystalMode || currentSkinSpot.crystalShardsEarned
+                    ? `TRÙNG SKIN · +${currentSkinSpot.crystalShardsEarned || 100} CRYSTAL SHARDS`
+                    : `TRÙNG SKIN · +${currentSkinSpot.pointsEarned} HUY HIỆU`
                   : 'NỔ SKIN ĐẶC BIỆT!'}
               </span>
             </div>
@@ -871,15 +886,32 @@ export const GachaRevealModal: React.FC<GachaRevealModalProps> = ({
                 </p>
               </div>
 
-              {/* Bonus Badge Conversion Pill */}
-              <div className="inline-flex items-center gap-2 rounded-xl bg-amber-100/90 border border-amber-300 px-3.5 py-1.5 text-xs font-bold text-amber-950">
-                <img
-                  src="/assets/icons/gacha_badge.png"
-                  alt=""
-                  className="w-4 h-4 object-contain"
-                />
-                <span>Nhận +{currentSkinSpot.pointsEarned} Huy Hiệu Gacha</span>
-              </div>
+              {/* Bonus Badge or Shards Conversion Pill */}
+              {summary.isCrystalMode || currentSkinSpot.crystalShardsEarned ? (
+                <div className="inline-flex items-center gap-2 rounded-xl bg-purple-100/90 border border-purple-300 px-3.5 py-1.5 text-xs font-bold text-purple-950">
+                  <CutoutImage
+                    src={CRYSTAL_SHARDS_ICON}
+                    alt=""
+                    autoCrop
+                    maxDimension={120}
+                    className="w-4 h-4 object-contain"
+                  />
+                  <span>
+                    {currentSkinSpot.isDuplicateSkin
+                      ? `Quy đổi +${currentSkinSpot.crystalShardsEarned || 100} Crystal Shards`
+                      : 'Skin Pool Banner Crystal'}
+                  </span>
+                </div>
+              ) : (
+                <div className="inline-flex items-center gap-2 rounded-xl bg-amber-100/90 border border-amber-300 px-3.5 py-1.5 text-xs font-bold text-amber-950">
+                  <img
+                    src="/assets/icons/gacha_badge.png"
+                    alt=""
+                    className="w-4 h-4 object-contain"
+                  />
+                  <span>Nhận +{currentSkinSpot.pointsEarned} Huy Hiệu Gacha</span>
+                </div>
+              )}
 
               <div className="pt-1">
                 <button
@@ -905,16 +937,34 @@ export const GachaRevealModal: React.FC<GachaRevealModalProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/15">
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                Tổng điểm nhận được: +{summary.totalPointsEarned} Huy Hiệu Gacha
+                {summary.isCrystalMode
+                  ? [
+                      (summary.crystalGemsEarned ?? 0) > 0
+                        ? `+${summary.crystalGemsEarned} Đá Quý Crystal`
+                        : null,
+                      (summary.characterChestsEarned ?? 0) > 0
+                        ? `+${summary.characterChestsEarned} Rương Nhân Vật Tự Chọn`
+                        : null,
+                      summary.newSkinsUnlocked.length > 0
+                        ? `+${summary.newSkinsUnlocked.length} Skin 4★ Mới`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || 'Kết Quả Gacha Trang Phục Crystal Vĩnh Viễn'
+                  : `Tổng điểm nhận được: +${summary.totalPointsEarned} Huy Hiệu Gacha`}
               </p>
               <h3 className="font-display text-2xl sm:text-3xl font-bold text-white mt-0.5">
-                {isSkinDropSummary
-                  ? 'Chúc Mừng! Nổ Skin Đặc Biệt!'
-                  : summary.highestRarity === 5
-                    ? 'Chúc Mừng! Nổ Vàng Hoàng Kim 5★!'
-                    : summary.highestRarity === 4
-                      ? 'Chúc Mừng! Nổ Tím Tử Tinh 4★!'
-                      : 'Kết Quả Triệu Hồi'}
+                {summary.isCrystalMode && (summary.crystalGemsEarned ?? 0) > 0
+                  ? 'Chúc Mừng! Nổ Đá Quý Crystal!'
+                  : summary.isCrystalMode && (summary.characterChestsEarned ?? 0) > 0
+                    ? 'Nhận Được Rương Nhân Vật Tự Chọn!'
+                    : isSkinDropSummary
+                      ? 'Chúc Mừng! Nổ Skin Đặc Biệt!'
+                      : summary.highestRarity === 5
+                        ? 'Chúc Mừng! Nổ Vàng Hoàng Kim 5★!'
+                        : summary.highestRarity === 4
+                          ? 'Chúc Mừng! Nổ Tím Tử Tinh 4★!'
+                          : 'Kết Quả Triệu Hồi'}
               </h3>
             </div>
 
@@ -1003,9 +1053,27 @@ const PullCard: React.FC<{
   archIndex: number;
 }> = ({ item, shown, isSingle, archIndex }) => {
   const st = RARITY_STYLES[item.rarity];
+  const isGem = Boolean(item.isCrystalGem);
+  const isChest = Boolean(item.isCharacterChest);
   const isSkin = Boolean(item.isSkinDrop || item.skinUnlocked);
+  const isShards = Boolean(item.crystalShardsEarned);
+  const isMaterial = Boolean(item.isMaterialDrop);
   const archDeg = ARCH_ROTATIONS[archIndex % ARCH_ROTATIONS.length];
   const archY = ARCH_OFFSETS_Y[archIndex % ARCH_OFFSETS_Y.length];
+
+  const topRightRewardLabel = isGem
+    ? '+1 Đá Quý'
+    : isChest
+      ? 'Rương NV'
+      : isShards
+        ? `+${item.crystalShardsEarned} Shard`
+        : isMaterial
+          ? `×${item.materialAmount ?? 1}`
+          : item.rewardCurrency && item.rewardAmount
+            ? `+${item.rewardAmount} ${CURRENCY_META[item.rewardCurrency].shortName}`
+            : isSkin && item.pointsEarned === 0
+              ? `Skin ${item.rarity}★`
+              : `+${item.pointsEarned}đ`;
 
   const archWrapperStyle = !isSingle
     ? ({
@@ -1036,34 +1104,68 @@ const PullCard: React.FC<{
     <div style={archWrapperStyle} className={archWrapperClass}>
       <div
         className={`relative overflow-hidden rounded-2xl border-2 p-2.5 sm:p-3 flex flex-col justify-between animate-gacha-card ${
-          isSkin
-            ? 'bg-gradient-to-b from-rose-50 via-amber-50 to-violet-100 border-amber-300 ring-2 ring-rose-400/75 shadow-[0_0_38px_rgba(244,114,182,0.62)]'
-            : `${st.cardBg} ${st.cardBorder}`
+          isGem
+            ? 'bg-gradient-to-b from-sky-50 via-indigo-50 to-purple-100 border-sky-400 ring-2 ring-indigo-400/75 shadow-[0_0_40px_rgba(56,189,248,0.68)]'
+            : isChest
+              ? 'bg-gradient-to-b from-purple-50 via-amber-50 to-indigo-100 border-amber-400 ring-2 ring-purple-400/75 shadow-[0_0_38px_rgba(168,85,247,0.58)]'
+              : isShards
+                ? 'bg-gradient-to-b from-purple-50 via-fuchsia-50 to-indigo-100 border-purple-400 ring-2 ring-purple-300/70 shadow-[0_0_35px_rgba(168,85,247,0.5)]'
+                : isSkin
+                  ? 'bg-gradient-to-b from-rose-50 via-amber-50 to-violet-100 border-amber-300 ring-2 ring-rose-400/75 shadow-[0_0_38px_rgba(244,114,182,0.62)]'
+                  : isMaterial
+                    ? 'bg-gradient-to-b from-slate-50 via-indigo-50/60 to-slate-100 border-indigo-300 shadow-sm'
+                    : `${st.cardBg} ${st.cardBorder}`
         } ${isSingle ? 'w-72 h-[370px]' : 'h-[232px]'}`}
       >
-        {(item.rarity >= 4 || isSkin) && (
+        {(item.rarity >= 4 || isSkin || isGem || isChest || isShards) && (
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/55 to-transparent animate-gacha-shimmer" />
         )}
 
         <div className="flex items-center justify-between gap-1 z-10">
           <span
             className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[11px] font-bold border ${
-              isSkin
-                ? 'bg-gradient-to-r from-rose-500 via-amber-400 to-violet-500 text-white border-amber-200'
-                : st.badgeBg
+              isGem
+                ? 'bg-gradient-to-r from-sky-500 to-indigo-600 text-white border-sky-200'
+                : isChest
+                  ? 'bg-gradient-to-r from-purple-600 to-amber-500 text-white border-amber-200'
+                  : isShards
+                    ? 'bg-gradient-to-r from-purple-600 to-fuchsia-500 text-white border-purple-200'
+                    : isSkin
+                      ? 'bg-gradient-to-r from-rose-500 via-amber-400 to-violet-500 text-white border-amber-200'
+                      : isMaterial
+                        ? 'bg-slate-900 text-indigo-100 border-indigo-400'
+                        : st.badgeBg
             }`}
           >
-            {isSkin && <Crown className="w-3 h-3 mr-0.5" />}
+            {isGem ? (
+              <Gem className="w-3 h-3 mr-0.5" />
+            ) : isChest ? (
+              <Gift className="w-3 h-3 mr-0.5" />
+            ) : isShards ? (
+              <Sparkles className="w-3 h-3 mr-0.5" />
+            ) : (
+              isSkin && <Crown className="w-3 h-3 mr-0.5" />
+            )}
             {Array.from({ length: item.rarity }).map((_, i) => (
               <Star key={i} className="w-2.5 h-2.5 fill-current" />
             ))}
           </span>
           <span
-            className={`text-xs font-mono font-bold tabular-nums ${
-              isSkin ? 'text-rose-700' : st.textAccent
+            className={`text-[11px] font-mono font-bold tabular-nums ${
+              isGem
+                ? 'text-indigo-800'
+                : isChest
+                  ? 'text-purple-800'
+                  : isShards
+                    ? 'text-purple-800'
+                    : isSkin
+                      ? 'text-rose-700'
+                      : isMaterial
+                        ? 'text-indigo-900'
+                        : st.textAccent
             }`}
           >
-            +{item.pointsEarned}đ
+            {topRightRewardLabel}
           </span>
         </div>
 
@@ -1071,11 +1173,13 @@ const PullCard: React.FC<{
           className={`relative my-1.5 rounded-xl overflow-hidden flex items-center justify-center ${
             isSkin
               ? 'bg-white border border-amber-300/80'
-              : item.rarity === 5
-                ? 'bg-gradient-to-br from-amber-200/80 via-yellow-100 to-orange-100 border border-amber-300/70'
-                : item.rarity === 4
-                  ? 'bg-gradient-to-br from-purple-200/75 via-fuchsia-100 to-indigo-100 border border-purple-300/60'
-                  : 'bg-slate-900/8'
+              : isGem || isShards
+                ? 'bg-slate-950/70 border border-purple-300/50'
+                : item.rarity === 5
+                  ? 'bg-gradient-to-br from-amber-200/80 via-yellow-100 to-orange-100 border border-amber-300/70'
+                  : item.rarity === 4
+                    ? 'bg-gradient-to-br from-purple-200/75 via-fuchsia-100 to-indigo-100 border border-purple-300/60'
+                    : 'bg-slate-900/8'
           } ${isSingle ? 'h-52' : 'h-28'}`}
         >
           {!isSkin && item.rarity >= 4 && (
@@ -1085,12 +1189,32 @@ const PullCard: React.FC<{
               }`}
             />
           )}
-          <img
-            src={item.iconUrl || '/assets/icons/gacha_badge.png'}
-            alt={item.label}
-            referrerPolicy="no-referrer"
-            className={`relative z-10 w-full h-full ${isSkin ? 'object-contain p-1' : 'object-contain p-2.5'}`}
-          />
+          {isGem ? (
+            <CutoutImage
+              src={CRYSTAL_GEM_ICON}
+              alt={item.label}
+              autoCrop
+              maxDimension={260}
+              className="relative z-10 w-full h-full object-contain p-2"
+            />
+          ) : isShards ? (
+            <CutoutImage
+              src={CRYSTAL_SHARDS_ICON}
+              alt="Crystal Shards"
+              autoCrop
+              maxDimension={260}
+              className="relative z-10 w-full h-full object-contain p-2"
+            />
+          ) : (
+            <img
+              src={item.iconUrl || '/assets/icons/gacha_badge.png'}
+              alt={item.label}
+              referrerPolicy="no-referrer"
+              className={`relative z-10 w-full h-full ${
+                isSkin ? 'object-contain p-1' : 'object-contain p-2.5'
+              }`}
+            />
+          )}
         </div>
 
         <div className="z-10">

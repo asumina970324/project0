@@ -298,13 +298,15 @@ import { getBundledStaticSnapshot } from './persistence';
 
 test('getBundledStaticSnapshot contains full latest catalog with static media URLs only', () => {
   const bundled = getBundledStaticSnapshot();
-  assert.equal(bundled.skins.length, 68);
+  assert.equal(bundled.skins.length, 69);
   assert.equal(bundled.characters.length, 88);
   assert.equal(bundled.weapons.length, 24);
   assert.equal(bundled.plotArcs?.length, 3);
   assert.equal(bundled.plotNodes?.length, 72);
   const gris = bundled.characters.find((c) => c.name.toLowerCase() === 'gris');
   assert.ok(gris?.kit);
+  const crystalSkin = bundled.skins.find((s) => s.specialTag === 'crystal');
+  assert.ok(crystalSkin);
   assert.equal(JSON.stringify(bundled).includes('data:image/'), false);
 });
 

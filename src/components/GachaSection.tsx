@@ -21,6 +21,7 @@ import {
   SmallItemKey,
   Wallet,
 } from '../types';
+import { formatSkinTierLabel } from '../utils/skinTier';
 import { RedemptionShopModal } from './RedemptionShopModal';
 
 type BannerFitMode = 'cover' | 'contain';
@@ -473,7 +474,7 @@ export const GachaSection: React.FC<GachaSectionProps> = ({
                       {skin.name}
                     </p>
                     <p className="text-[11px] text-slate-500 truncate">
-                      {skin.character} · {skin.tier}★
+                      {skin.character} · {formatSkinTierLabel(skin.tier)}
                     </p>
                   </div>
                   {owned && (
@@ -619,7 +620,7 @@ export const GachaSection: React.FC<GachaSectionProps> = ({
                           {skin.name}
                         </p>
                         <p className="text-xs text-slate-500 truncate">
-                          {skin.character} · {skin.tier}★
+                          {skin.character} · {formatSkinTierLabel(skin.tier)}
                         </p>
                         {owned && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 mt-1">

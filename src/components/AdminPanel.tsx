@@ -22,7 +22,14 @@ import {
   Wallet as WalletIcon,
   X,
 } from 'lucide-react';
-import { CURRENCY_META } from '../data/seedData';
+import {
+  CRYSTAL_GEM_ICON,
+  CRYSTAL_SHARDS_ICON,
+  CRYSTAL_STONE_PURPLE_ICON,
+  CURRENCY_META,
+} from '../data/seedData';
+import { formatSkinTierLabel } from '../utils/skinTier';
+import { CrystalBadge } from './CrystalBadge';
 import {
   CharacterBond,
   CharacterElementForm,
@@ -232,6 +239,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [description, setDescription] = useState('');
   const [effectSummary, setEffectSummary] = useState('');
   const [versionAdded, setVersionAdded] = useState('Ver 2.4');
+  const [specialTagCrystal, setSpecialTagCrystal] = useState(false);
+  const [crystalGemCost, setCrystalGemCost] = useState('1');
   const [imageUrl, setImageUrl] = useState('');
   const [isDraggingSkin, setIsDraggingSkin] = useState(false);
   const [formError, setFormError] = useState('');
@@ -498,6 +507,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setDescription('');
     setEffectSummary('');
     setVersionAdded('Ver 2.4');
+    setSpecialTagCrystal(false);
+    setCrystalGemCost('1');
     setImageUrl('');
     setFormError('');
   };
@@ -524,6 +535,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setDescription(skin.description || '');
     setEffectSummary(skin.effectSummary || '');
     setVersionAdded(skin.versionAdded || 'Ver 2.4');
+    setSpecialTagCrystal(skin.specialTag === 'crystal');
+    setCrystalGemCost(
+      skin.crystalGemCost && skin.crystalGemCost > 0
+        ? String(skin.crystalGemCost)
+        : '1'
+    );
     setImageUrl(skin.imageUrl);
     setFormError('');
     setFormSuccess('');
@@ -605,20 +622,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const resolvedBannerId = acqType === 'gacha' ? bannerId : undefined;
     const parsedOrig = originalPrice.trim() ? Number(originalPrice) : undefined;
     const cleanTheme = theme.trim() || 'Lễ Hội Ánh Sao';
-    const resolvedCurrency: CurrencyKind =
-      acqType === 'gacha'
+    const parsedGemCost = specialTagCrystal
+      ? Math.max(1, Math.round(Number(crystalGemCost) || 1))
+      : undefined;
+    const resolvedCurrency: CurrencyKind = specialTagCrystal
+      ? 'crystal_gem'
+      : acqType === 'gacha'
         ? 'gacha_points'
         : acqType === 'special'
           ? 'stone_star'
           : 'stone_normal';
     const defaultTypeLabel =
-      acqType === 'gacha'
-        ? 'Skin Gacha'
-        : acqType === 'free' || parsedPrice === 0
-          ? 'Skin Miễn Phí'
-          : acqType === 'special'
-            ? 'Skin Đặc Biệt'
-            : 'Skin Thường';
+      specialTagCrystal
+        ? 'Skin Tag Crystal'
+        : acqType === 'gacha'
+          ? 'Skin Gacha'
+          : acqType === 'free' || parsedPrice === 0
+            ? 'Skin Miễn Phí'
+            : acqType === 'special'
+              ? 'Skin Đặc Biệt'
+              : 'Skin Thường';
 
     if (editingSkinId) {
       const existing = skins.find((s) => s.id === editingSkinId);
@@ -632,7 +655,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         theme: cleanTheme,
         tier,
         acquisitionType: acqType,
-        priceAmount: parsedPrice,
+        priceAmount: specialTagCrystal ? parsedGemCost ?? 1 : parsedPrice,
         originalPrice:
           acqType !== 'gacha' && parsedOrig && parsedOrig > parsedPrice
             ? parsedOrig
@@ -640,14 +663,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         priceCurrency: resolvedCurrency,
         gachaPointCost: parsedGachaCost,
         bannerId: resolvedBannerId,
+        specialTag: specialTagCrystal ? 'crystal' : undefined,
+        crystalGemCost: parsedGemCost,
         imageUrl: imageUrl.trim(),
         tagline:
           tagline.trim() ||
-          `Chủ đề ${cleanTheme} · ${defaultTypeLabel} ${tier}★`,
+          `Chủ đề ${cleanTheme} · ${defaultTypeLabel} ${formatSkinTierLabel(tier)}`,
         description:
           description.trim() ||
           tagline.trim() ||
-          `Trang phục ${tier}★ của ${character.trim()} thuộc chủ đề ${cleanTheme}.`,
+          `Trang phục ${formatSkinTierLabel(tier)} của ${character.trim()} thuộc chủ đề ${cleanTheme}.`,
         effectSummary: effectSummary.trim() || existing?.effectSummary,
         versionAdded: versionAdded.trim() || existing?.versionAdded || 'Ver 2.4',
       };
@@ -668,7 +693,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       theme: cleanTheme,
       tier,
       acquisitionType: acqType,
-      priceAmount: parsedPrice,
+      priceAmount: specialTagCrystal ? parsedGemCost ?? 1 : parsedPrice,
       originalPrice:
         acqType !== 'gacha' && parsedOrig && parsedOrig > parsedPrice
           ? parsedOrig
@@ -676,14 +701,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       priceCurrency: resolvedCurrency,
       gachaPointCost: parsedGachaCost,
       bannerId: resolvedBannerId,
+      specialTag: specialTagCrystal ? 'crystal' : undefined,
+      crystalGemCost: parsedGemCost,
       imageUrl: imageUrl.trim(),
       tagline:
         tagline.trim() ||
-        `Chủ đề ${cleanTheme} · ${defaultTypeLabel} ${tier}★`,
+        `Chủ đề ${cleanTheme} · ${defaultTypeLabel} ${formatSkinTierLabel(tier)}`,
       description:
         description.trim() ||
         tagline.trim() ||
-        `Trang phục ${tier}★ của ${character.trim()} thuộc chủ đề ${cleanTheme}.`,
+        `Trang phục ${formatSkinTierLabel(tier)} của ${character.trim()} thuộc chủ đề ${cleanTheme}.`,
       effectSummary:
         effectSummary.trim() || 'Kèm Avatar nhân vật & Hiệu ứng sảnh chờ',
       versionAdded: versionAdded.trim() || 'Ver 2.4',
@@ -1807,6 +1834,36 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <img src={CURRENCY_META.gacha_points.icon} alt="" className="w-4 h-4 object-contain" />
               +999 Huy Hiệu Gacha
             </button>
+            <button
+              type="button"
+              onClick={() =>
+                onAdjustWallet({ stonePurple: (wallet.stonePurple ?? 0) + 10 })
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg bg-purple-100 border border-purple-300 hover:bg-purple-200 px-3 py-1.5 text-xs font-semibold text-purple-950"
+            >
+              <img src={CRYSTAL_STONE_PURPLE_ICON} alt="" className="w-4 h-4 object-contain" />
+              +10 Đá Tím Crystal
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onAdjustWallet({ crystalShards: (wallet.crystalShards ?? 0) + 1000 })
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-100 border border-indigo-300 hover:bg-indigo-200 px-3 py-1.5 text-xs font-semibold text-indigo-950"
+            >
+              <img src={CRYSTAL_SHARDS_ICON} alt="" className="w-4 h-4 object-contain" />
+              +1,000 Crystal Shards
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onAdjustWallet({ crystalGem: (wallet.crystalGem ?? 0) + 1 })
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-100 border border-sky-300 hover:bg-sky-200 px-3 py-1.5 text-xs font-semibold text-sky-950"
+            >
+              <img src={CRYSTAL_GEM_ICON} alt="" className="w-4 h-4 object-contain" />
+              +1 Đá Quý Crystal
+            </button>
           </div>
         </div>
 
@@ -2094,9 +2151,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <select
                 id="admin-skin-tier"
                 value={tier}
-                onChange={(e) => setTier(Number(e.target.value) as SkinTier)}
+                onChange={(e) =>
+                  setTier(e.target.value === 'crystal' ? 'crystal' : (Number(e.target.value) as 4 | 5))
+                }
                 className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-slate-900 focus:outline-none"
               >
+                <option value="crystal">Crystal (Đặc Biệt)</option>
                 <option value={5}>5★ (Cao cấp / Gacha)</option>
                 <option value={4}>4★ (Hiếm)</option>
               </select>
@@ -2195,6 +2255,49 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 />
               </div>
             )}
+            <div className="sm:col-span-2 rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50/75 via-purple-50/60 to-sky-50/70 p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    data-testid="admin-skin-crystal-tag-toggle"
+                    checked={specialTagCrystal}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setSpecialTagCrystal(next);
+                      if (next) {
+                        setAcqType('gacha');
+                        setPriceCurrency('crystal_gem');
+                      }
+                    }}
+                    className="w-4 h-4 rounded border-indigo-300 accent-indigo-600"
+                  />
+                  <span className="text-xs font-bold text-slate-900">
+                    Gắn Tag Skin Crystal
+                  </span>
+                </label>
+                <CrystalBadge size="xs" surface="light" />
+              </div>
+
+              {specialTagCrystal && (
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="admin-skin-crystal-cost"
+                    className="text-xs font-semibold text-indigo-950 whitespace-nowrap"
+                  >
+                    Số Đá Quý Crystal để đổi:
+                  </label>
+                  <input
+                    id="admin-skin-crystal-cost"
+                    type="number"
+                    min={1}
+                    value={crystalGemCost}
+                    onChange={(e) => setCrystalGemCost(e.target.value)}
+                    className="w-20 rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-xs font-mono font-bold text-slate-900 focus:border-indigo-600 focus:outline-none"
+                  />
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2442,6 +2545,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
               >
                 <option value="gacha">Vòng Quay Gacha</option>
+                <option value="crystal">Banner Crystal</option>
                 <option value="shop">Cửa Hàng Skin</option>
                 <option value="skins">Kho Trang Phục</option>
                 <option value="characters">Hồ Sơ Nhân Vật</option>
@@ -2836,7 +2940,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             </div>
                           </td>
                           <td className="py-1.5 px-4 font-semibold text-slate-900">
-                            {skin.name}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span>{skin.name}</span>
+                              {skin.specialTag === 'crystal' && (
+                                <CrystalBadge size="xs" surface="light" />
+                              )}
+                            </div>
                           </td>
                           <td className="py-1.5 px-4 text-slate-600">
                             <span className="font-medium text-slate-800">{skin.character}</span>
@@ -2846,7 +2955,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             </span>
                           </td>
                           <td className="py-1.5 px-4 font-mono font-semibold text-amber-600">
-                            {skin.tier}★
+                            {formatSkinTierLabel(skin.tier)}
                           </td>
                           <td className="py-1.5 px-4 text-slate-600">
                             {skin.acquisitionType === 'gacha'
@@ -3340,7 +3449,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 {resolveCharacterKind(charDraft) === 'protagonist' && (
                   <div className="flex items-center gap-1 mr-1">
                     <span className="text-[11px] text-slate-500">Độ hiếm:</span>
-                    {([5, 4] as SkinTier[]).map((star) => (
+                    {([5, 4] as (4 | 5)[]).map((star) => (
                       <button
                         key={star}
                         type="button"
@@ -3410,7 +3519,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </span>
                     <div className="flex items-center gap-1">
                       <span className="text-[11px] text-slate-500 mr-1">Độ hiếm:</span>
-                      {([5, 4] as SkinTier[]).map((star) => (
+                      {([5, 4] as (4 | 5)[]).map((star) => (
                         <button
                           key={star}
                           type="button"
@@ -5250,7 +5359,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               >
                 {skins.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name} ({s.character} · {s.tier}★)
+                    {s.name} ({s.character} · {formatSkinTierLabel(s.tier)})
                   </option>
                 ))}
               </select>
@@ -5272,7 +5381,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               >
                 {skins.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name} ({s.character} · {s.tier}★)
+                    {s.name} ({s.character} · {formatSkinTierLabel(s.tier)})
                   </option>
                 ))}
               </select>
@@ -5772,7 +5881,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   {sk.name}
                                 </p>
                                 <p className="text-[11px] text-slate-500 truncate">
-                                  {sk.character} · {sk.tier}★
+                                  {sk.character} · {formatSkinTierLabel(sk.tier)}
                                 </p>
                               </div>
                             </button>

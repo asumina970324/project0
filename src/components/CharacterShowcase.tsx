@@ -67,6 +67,7 @@ import {
 } from '../utils/weaponMeta';
 import { CharacterKitSection } from './CharacterKitSection';
 import { PaginationBar } from './PaginationBar';
+import { formatSkinTierLabel, isCrystalSkin } from '../utils/skinTier';
 
 interface CharacterShowcaseProps {
   characters: CharacterProfile[];
@@ -2325,10 +2326,14 @@ export const CharacterShowcase: React.FC<CharacterShowcaseProps> = ({
                           <span className="text-slate-500 truncate">{skin.theme}</span>
                           <span
                             className={`font-bold shrink-0 ${
-                              skin.tier === 5 ? 'text-amber-600' : 'text-purple-700'
+                              isCrystalSkin(skin)
+                                ? 'text-indigo-600'
+                                : skin.tier === 5
+                                  ? 'text-amber-600'
+                                  : 'text-purple-700'
                             }`}
                           >
-                            {skin.tier}★
+                            {formatSkinTierLabel(skin.tier)}
                           </span>
                         </div>
                         <p className="text-sm font-bold text-slate-900 truncate">

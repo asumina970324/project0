@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Cloud,
   Compass,
+  Gem,
   Layers,
   Map as MapIcon,
   Repeat,
@@ -21,6 +22,11 @@ import {
 import { AdminPanel } from './components/AdminPanel';
 import { CharacterShowcase } from './components/CharacterShowcase';
 import { CloudShareModal, CloudSyncStatus } from './components/CloudShareModal';
+import {
+  CrystalGachaPanel,
+  CRYSTAL_PERMANENT_BANNER_ID,
+} from './components/CrystalGachaPanel';
+import { CutoutImage } from './components/CutoutImage';
 import { QuickConvertModal } from './components/CurrencyExchangeModal';
 import { GachaRevealModal } from './components/GachaRevealModal';
 import { GachaSection } from './components/GachaSection';
@@ -105,6 +111,7 @@ import {
   UnsubmittedLocalDiffs,
 } from './utils/cloudMerge';
 import {
+  CRYSTAL_FIRST_SKIN_IMAGE,
   CURRENCY_META,
   INITIAL_BANNERS,
   INITIAL_CHARACTERS,
@@ -136,14 +143,21 @@ import {
 import {
   claimGachaMilestone,
   convertCurrency,
+  executeCrystalGachaRoll,
   executeGachaRoll,
   GachaState,
   getCurrencyBalance,
   isFreeSkin,
+  openCrystalCharacterChest,
   purchaseDirectSkin,
   purchaseSkinCombo,
   redeemBoxItem,
+  redeemCrystalGemWithShards,
+  redeemCrystalSkinWithGem,
+  redeemSkinWithCrystalShards,
   redeemSkinWithPoints,
+  resolveCrystalFiveStarShopSkins,
+  resolveCrystalFourStarPoolSkins,
   useSmallInventoryItem,
 } from './utils/gachaEngine';
 import {
@@ -192,6 +206,7 @@ type ActiveTab =
   | 'weapons'
   | 'atlas'
   | 'gacha'
+  | 'crystal'
   | 'admin';
 
 const SIDEBAR_ITEMS: {
@@ -241,6 +256,12 @@ const SIDEBAR_ITEMS: {
     label: 'Vòng Quay Gacha',
     sublabel: 'Banner & Đổi Huy Hiệu',
     icon: Sparkles,
+  },
+  {
+    id: 'crystal',
+    label: 'Banner Crystal',
+    sublabel: 'Bậc Crystal · Vĩnh Viễn',
+    icon: Gem,
   },
   {
     id: 'admin',
@@ -1797,7 +1818,12 @@ export default function App() {
   };
 
   const handleNewsAction = (slide: NewsSlide) => {
-    if (slide.targetTab === 'gacha') {
+    if (
+      slide.targetTab === 'crystal' ||
+      slide.targetBannerId === CRYSTAL_PERMANENT_BANNER_ID
+    ) {
+      setActiveTab('crystal');
+    } else if (slide.targetTab === 'gacha') {
       if (slide.targetBannerId) setActiveBannerId(slide.targetBannerId);
       setActiveTab('gacha');
     } else if (slide.targetTab === 'shop') {
@@ -1846,6 +1872,11 @@ export default function App() {
   };
 
   const handleOpenGachaBanner = (bannerId: string) => {
+    if (bannerId === CRYSTAL_PERMANENT_BANNER_ID) {
+      setActiveTab('crystal');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     const valid = data.banners.find((b) => b.id === bannerId);
     setActiveBannerId(valid ? valid.id : data.banners[0]?.id || INITIAL_BANNERS[0].id);
     setActiveTab('gacha');
@@ -1936,10 +1967,145 @@ export default function App() {
     setRollSummary(res.summary);
   };
 
+  const handleCrystalRoll = (count: 1 | 5) => {
+    const fourStarPool = resolveCrystalFourStarPoolSkins(
+      dataRef.current.skins,
+      dataRef.current.gachaState.crystalPoolSkinIds
+    );
+    const fiveStarPool = resolveCrystalFiveStarShopSkins(dataRef.current.skins);
+    const res = executeCrystalGachaRoll(
+      dataRef.current.gachaState,
+      count,
+      fourStarPool,
+      fiveStarPool
+    );
+    if ('error' in res) {
+      showToast(
+        'err',
+        `Không đủ Ngọc Thường (cần ${res.needed.toLocaleString('vi-VN')}, hiện có ${res.available.toLocaleString('vi-VN')}).`
+      );
+      return;
+    }
+    playGachaCast();
+    commitData(
+      (prev) => ({
+        ...prev,
+        gachaState: res.nextState,
+      }),
+      true
+    );
+    setRollSummary(res.summary);
+  };
+
+  const handleOpenCrystalChest = (characterName: string) => {
+    const res = openCrystalCharacterChest(dataRef.current.gachaState, characterName);
+    if (!res.ok) {
+      showToast('err', res.reason);
+      return;
+    }
+    playRedeemFanfare();
+    commitData(
+      (prev) => ({
+        ...prev,
+        gachaState: res.nextState,
+      }),
+      true
+    );
+    showToast('ok', `Đã mở rương & chọn nhân vật "${res.pickedCharacter}"!`);
+  };
+
+  const handleRedeemCrystalSkin = (skin: Skin) => {
+    const res = redeemCrystalSkinWithGem(
+      dataRef.current.gachaState.wallet,
+      dataRef.current.gachaState.ownedSkinIds,
+      skin
+    );
+    if (!res.ok) {
+      showToast('err', res.reason);
+      return;
+    }
+    playRedeemFanfare();
+    commitData(
+      (prev) => ({
+        ...prev,
+        gachaState: {
+          ...prev.gachaState,
+          wallet: res.wallet,
+          ownedSkinIds: res.ownedSkinIds,
+        },
+      }),
+      true
+    );
+    showToast('ok', `Đã đổi thành công Skin Crystal "${skin.name}"!`);
+  };
+
+  const handleRedeemGemWithShards = () => {
+    const res = redeemCrystalGemWithShards(dataRef.current.gachaState.wallet, 1);
+    if (!res.ok) {
+      showToast('err', res.reason);
+      return;
+    }
+    playRedeemFanfare();
+    commitData(
+      (prev) => ({
+        ...prev,
+        gachaState: {
+          ...prev.gachaState,
+          wallet: res.wallet,
+        },
+      }),
+      true
+    );
+    showToast('ok', 'Đã đổi thành công 2.100 Crystal Shards lấy 1 Đá Quý Crystal!');
+  };
+
+  const handleRedeemSkinWithShards = (skin: Skin, shardCost: number) => {
+    const res = redeemSkinWithCrystalShards(
+      dataRef.current.gachaState.wallet,
+      dataRef.current.gachaState.ownedSkinIds,
+      skin,
+      shardCost
+    );
+    if (!res.ok) {
+      showToast('err', res.reason);
+      return;
+    }
+    playRedeemFanfare();
+    commitData(
+      (prev) => ({
+        ...prev,
+        gachaState: {
+          ...prev.gachaState,
+          wallet: res.wallet,
+          ownedSkinIds: res.ownedSkinIds,
+        },
+      }),
+      true
+    );
+    showToast(
+      'ok',
+      `Đã đổi thành công trang phục "${skin.name}" bằng ${shardCost.toLocaleString('en-US')} Shards!`
+    );
+  };
+
+  const handleUpdateCrystalPool = (skinIds: string[]) => {
+    commitData(
+      (prev) => ({
+        ...prev,
+        gachaState: {
+          ...prev.gachaState,
+          crystalPoolSkinIds: skinIds.slice(0, 4),
+        },
+      }),
+      true
+    );
+    showToast('ok', 'Đã cập nhật 4 Skin 4★ trong Pool Crystal!');
+  };
+
   const handleConvertCurrency = (
     recipeId: ExchangeRecipeId,
     times: number,
-    autoRollCount?: 1 | 10 | null
+    autoRollCount?: 1 | 5 | 10 | null
   ) => {
     const res = convertCurrency(dataRef.current.gachaState.wallet, recipeId, times);
     if (!res.ok) {
@@ -1953,31 +2119,36 @@ export default function App() {
         ...dataRef.current.gachaState,
         wallet: res.wallet,
       };
-      const rollRes = executeGachaRoll(
-        updatedState,
-        autoRollCount,
-        quickConvert.banner,
-        quickConvert.pendingFeatured,
-        dataRef.current.skins
-      );
-      if ('nextState' in rollRes) {
-        playGachaCast();
-        commitData(
-          (prev) => ({
-            ...prev,
-            gachaState: rollRes.nextState,
-          }),
-          true
+      if (
+        quickConvert.banner &&
+        (autoRollCount === 1 || autoRollCount === 10)
+      ) {
+        const rollRes = executeGachaRoll(
+          updatedState,
+          autoRollCount,
+          quickConvert.banner,
+          quickConvert.pendingFeatured,
+          dataRef.current.skins
         );
-        setQuickConvert({
-          open: false,
-          banner: null,
-          missing: 0,
-          pendingCount: null,
-          pendingFeatured: [],
-        });
-        setRollSummary(rollRes.summary);
-        return;
+        if ('nextState' in rollRes) {
+          playGachaCast();
+          commitData(
+            (prev) => ({
+              ...prev,
+              gachaState: rollRes.nextState,
+            }),
+            true
+          );
+          setQuickConvert({
+            open: false,
+            banner: null,
+            missing: 0,
+            pendingCount: null,
+            pendingFeatured: [],
+          });
+          setRollSummary(rollRes.summary);
+          return;
+        }
       }
     }
 
@@ -2000,7 +2171,7 @@ export default function App() {
         pendingFeatured: [],
       });
     }
-    showToast('ok', 'Quy đổi vé thành công!');
+    showToast('ok', 'Quy đổi tài nguyên thành công!');
   };
 
   const handleRedeemSkin = (skin: Skin) => {
@@ -3342,6 +3513,16 @@ export default function App() {
                   val: wallet.ticketLimit,
                   testId: 'wallet-ticket-limit',
                 },
+                {
+                  key: 'crystal_shards',
+                  val: wallet.crystalShards ?? 0,
+                  testId: 'wallet-crystal-shards',
+                },
+                {
+                  key: 'crystal_gem',
+                  val: wallet.crystalGem ?? 0,
+                  testId: 'wallet-crystal-gem',
+                },
               ] as const
             ).map((item) => {
               const meta = CURRENCY_META[item.key];
@@ -3351,11 +3532,22 @@ export default function App() {
                   className="inline-flex items-center gap-2 rounded-full bg-slate-900 text-white pl-2 pr-3 py-1 shadow-xs"
                   title={meta.name}
                 >
-                  <img
-                    src={meta.icon}
-                    alt={meta.name}
-                    className="w-6 h-6 object-contain shrink-0"
-                  />
+                  {item.key === 'crystal_gem' || item.key === 'crystal_shards' ? (
+                    <span className="w-6 h-6 rounded-full overflow-hidden bg-slate-800/90 p-0.5 ring-1 ring-purple-400/50 shrink-0 flex items-center justify-center">
+                      <CutoutImage
+                        src={meta.icon}
+                        alt={meta.name}
+                        autoCrop
+                        className="w-full h-full object-contain"
+                      />
+                    </span>
+                  ) : (
+                    <img
+                      src={meta.icon}
+                      alt={meta.name}
+                      className="w-6 h-6 object-contain shrink-0"
+                    />
+                  )}
                   <span className="text-[11px] text-slate-300 hidden xl:inline">
                     {meta.shortName}
                   </span>
@@ -3598,6 +3790,28 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'crystal' && (
+            <CrystalGachaPanel
+              skins={data.skins}
+              characters={data.characters}
+              wallet={wallet}
+              ownedSkinIds={data.gachaState.ownedSkinIds}
+              crystalPity={data.gachaState.crystalPity ?? 0}
+              crystalTotalRolls={data.gachaState.crystalTotalRolls ?? 0}
+              crystalChestCount={data.gachaState.crystalChestCount ?? 0}
+              crystalChestPicks={data.gachaState.crystalChestPicks ?? {}}
+              crystalPoolSkinIds={data.gachaState.crystalPoolSkinIds ?? []}
+              crystalMaterials={data.gachaState.crystalMaterials ?? {}}
+              onCrystalRoll={handleCrystalRoll}
+              onOpenCrystalChest={handleOpenCrystalChest}
+              onRedeemCrystalSkin={handleRedeemCrystalSkin}
+              onRedeemGemWithShards={handleRedeemGemWithShards}
+              onRedeemSkinWithShards={handleRedeemSkinWithShards}
+              onUpdateCrystalPool={handleUpdateCrystalPool}
+              onSelectSkin={(s) => setSelectedSkin(s)}
+            />
+          )}
+
           {activeTab === 'admin' && (
             <AdminPanel
               skins={data.skins}
@@ -3686,19 +3900,52 @@ export default function App() {
 
       <GachaRevealModal
         summary={rollSummary}
-        banner={data.banners.find((b) => b.id === activeBannerId) || data.banners[0]}
-        bannerIndex={Math.max(
-          0,
-          data.banners.findIndex((b) => b.id === activeBannerId)
-        )}
-        featuredSkins={data.skins.filter(
-          (s) =>
-            s.acquisitionType === 'gacha' &&
-            (s.bannerId === activeBannerId ||
-              data.banners.find((b) => b.id === activeBannerId)?.featuredSkinIds.includes(s.id))
-        )}
+        banner={
+          activeBannerId === CRYSTAL_PERMANENT_BANNER_ID
+            ? {
+                id: CRYSTAL_PERMANENT_BANNER_ID,
+                kind: 'limit',
+                title: 'Pha Lê Crystal · Vĩnh Viễn',
+                subtitle: 'Gacha Đá Quý Crystal Vĩnh Viễn',
+                period: 'Vĩnh Viễn',
+                heroImageUrl: CRYSTAL_FIRST_SKIN_IMAGE,
+                accentFrom: '#4C1D95',
+                accentTo: '#0EA5E9',
+                featuredSkinIds: data.gachaState.crystalPoolSkinIds ?? [],
+              }
+            : data.banners.find((b) => b.id === activeBannerId) || data.banners[0]
+        }
+        bannerIndex={
+          activeBannerId === CRYSTAL_PERMANENT_BANNER_ID
+            ? 4
+            : Math.max(
+                0,
+                data.banners.findIndex((b) => b.id === activeBannerId)
+              )
+        }
+        featuredSkins={
+          activeBannerId === CRYSTAL_PERMANENT_BANNER_ID
+            ? [
+                ...data.skins.filter((s) => s.specialTag === 'crystal'),
+                ...resolveCrystalFourStarPoolSkins(
+                  data.skins,
+                  data.gachaState.crystalPoolSkinIds
+                ),
+              ].slice(0, 4)
+            : data.skins.filter(
+                (s) =>
+                  s.acquisitionType === 'gacha' &&
+                  (s.bannerId === activeBannerId ||
+                    data.banners
+                      .find((b) => b.id === activeBannerId)
+                      ?.featuredSkinIds.includes(s.id))
+              )
+        }
         bannerTitle={
-          data.banners.find((b) => b.id === activeBannerId)?.title || 'Ước Nguyện Ánh Sao'
+          activeBannerId === CRYSTAL_PERMANENT_BANNER_ID
+            ? 'Pha Lê Crystal · Vĩnh Viễn'
+            : data.banners.find((b) => b.id === activeBannerId)?.title ||
+              'Ước Nguyện Ánh Sao'
         }
         onClose={() => setRollSummary(null)}
       />

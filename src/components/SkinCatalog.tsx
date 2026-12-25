@@ -11,7 +11,7 @@ import {
   Star,
   Users,
 } from 'lucide-react';
-import { CURRENCY_META } from '../data/seedData';
+import { CRYSTAL_GEM_ICON, CURRENCY_META } from '../data/seedData';
 import {
   CharacterProfile,
   Skin,
@@ -27,7 +27,11 @@ import {
   normalizeVersionLabel,
   SkinGroupMode,
 } from '../utils/skinGrouping';
+import { CrystalBadge } from './CrystalBadge';
+import { CRYSTAL_PERMANENT_BANNER_ID } from './CrystalGachaPanel';
+import { CutoutImage } from './CutoutImage';
 import { PaginationBar } from './PaginationBar';
+import { formatSkinTierLabel, isCrystalSkin } from '../utils/skinTier';
 
 interface SkinCatalogProps {
   skins: Skin[];
@@ -88,7 +92,7 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
     return {
       name: charName,
       title: 'Nhân Vật Bộ Sưu Tập',
-      rarity: firstSkin?.tier ?? 5,
+      rarity: firstSkin?.tier === 4 ? 4 : 5,
       element: 'Tinh Tú',
       role: 'Thành Viên Atelier',
       faction: 'Aurelle Studio',
@@ -413,6 +417,17 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => setTierFilter('crystal')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                tierFilter === 'crystal'
+                  ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Bậc Crystal
+            </button>
+            <button
+              type="button"
               onClick={() => setTierFilter(5)}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                 tierFilter === 5
@@ -622,6 +637,11 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
                   {sec.items.map((skin) => {
                     const owned = ownedSkinIds.includes(skin.id);
                     const currencyInfo = CURRENCY_META[skin.priceCurrency];
+                    const isCrystal = skin.specialTag === 'crystal';
+                    const crystalCost =
+                      typeof skin.crystalGemCost === 'number' && skin.crystalGemCost > 0
+                        ? Math.round(skin.crystalGemCost)
+                        : 1;
                     const isGacha = skin.acquisitionType === 'gacha';
                     const isFree = isFreeSkin(skin);
                     const isFive = skin.tier === 5;
@@ -629,7 +649,9 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
                     return (
                       <article
                         key={skin.id}
-                        className="group rounded-2xl border border-slate-200 bg-white overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                        className={`group rounded-2xl border bg-white overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+                          isCrystal ? 'border-indigo-300 ring-1 ring-purple-200/70' : 'border-slate-200'
+                        }`}
                       >
                         <button
                           type="button"
@@ -643,6 +665,11 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-contain p-3 transition-transform duration-300 group-hover:scale-[1.03]"
                           />
+                          {isCrystal && (
+                            <div className="absolute top-2.5 left-2.5">
+                              <CrystalBadge size="sm" surface="light" />
+                            </div>
+                          )}
                         </button>
 
                         <div className="p-5 flex-1 flex flex-col justify-between gap-4">
@@ -657,14 +684,20 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
                                     {skin.versionAdded}
                                   </span>
                                 )}
-                                <span
-                                  className={`inline-flex items-center gap-0.5 font-semibold ${
-                                    isFive ? 'text-amber-600' : 'text-purple-700'
-                                  }`}
-                                >
-                                  {skin.tier}★
-                                  <Star className="w-3.5 h-3.5 fill-current" />
-                                </span>
+                                {isCrystal ? (
+                                  <span className="font-semibold text-indigo-700">
+                                    {formatSkinTierLabel(skin.tier)}
+                                  </span>
+                                ) : (
+                                  <span
+                                    className={`inline-flex items-center gap-0.5 font-semibold ${
+                                      isFive ? 'text-amber-600' : 'text-purple-700'
+                                    }`}
+                                  >
+                                    {skin.tier}★
+                                    <Star className="w-3.5 h-3.5 fill-current" />
+                                  </span>
+                                )}
                               </div>
                             </div>
 
@@ -679,7 +712,14 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
 
                         <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
                           <div className="flex items-center gap-2 min-w-0">
-                            {isFree ? (
+                            {isCrystal ? (
+                              <CutoutImage
+                                src={CRYSTAL_GEM_ICON}
+                                alt="Đá Quý Crystal"
+                                autoCrop
+                                className="w-7 h-7 object-contain shrink-0"
+                              />
+                            ) : isFree ? (
                               <div className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
                                 <Gift className="w-4 h-4" />
                               </div>
@@ -693,21 +733,29 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
                             <div className="leading-tight">
                               <p
                                 className={`font-mono text-sm font-bold tabular-nums ${
-                                  isFree ? 'text-emerald-700' : 'text-slate-900'
+                                  isCrystal
+                                    ? 'text-indigo-900'
+                                    : isFree
+                                      ? 'text-emerald-700'
+                                      : 'text-slate-900'
                                 }`}
                               >
-                                {isGacha
-                                  ? `${skin.gachaPointCost ?? 999} Huy Hiệu`
-                                  : isFree
-                                    ? 'Miễn Phí'
-                                    : `${skin.priceAmount.toLocaleString('vi-VN')}`}
+                                {isCrystal
+                                  ? `${crystalCost} Đá Quý`
+                                  : isGacha
+                                    ? `${skin.gachaPointCost ?? 999} Huy Hiệu`
+                                    : isFree
+                                      ? 'Miễn Phí'
+                                      : `${skin.priceAmount.toLocaleString('vi-VN')}`}
                               </p>
                               <p className="text-[11px] text-slate-500 truncate">
-                                {isGacha
-                                  ? 'Đổi Gacha / Quay'
-                                  : isFree
-                                    ? 'Free · 0 Đá'
-                                    : currencyInfo.shortName}
+                                {isCrystal
+                                  ? 'Đổi Gacha Crystal'
+                                  : isGacha
+                                    ? 'Đổi Gacha / Quay'
+                                    : isFree
+                                      ? 'Free · 0 Đá'
+                                      : currencyInfo.shortName}
                               </p>
                             </div>
                           </div>
@@ -717,6 +765,15 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
                               <Check className="w-3.5 h-3.5" />
                               Đã sở hữu
                             </span>
+                          ) : isCrystal ? (
+                            <button
+                              type="button"
+                              onClick={() => onOpenGachaBanner(CRYSTAL_PERMANENT_BANNER_ID)}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 via-purple-600 to-sky-600 hover:from-indigo-500 hover:to-sky-500 px-3.5 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0"
+                            >
+                              <Sparkles className="w-3.5 h-3.5" />
+                              Quay Crystal
+                            </button>
                           ) : isGacha ? (
                             <button
                               type="button"

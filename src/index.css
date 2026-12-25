@@ -254,6 +254,19 @@
   animation: gacha-prism-border 3.2s linear infinite;
 }
 
+@keyframes crystal-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.animate-crystal-float {
+  animation: crystal-float 5.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-gacha-beam,
   .animate-gacha-ring,
@@ -269,7 +282,8 @@
   .animate-gacha-clock-ignite,
   .animate-gacha-starburst-flash,
   .animate-gacha-skin-crest,
-  .animate-gacha-prism {
+  .animate-gacha-prism,
+  .animate-crystal-float {
     animation: none !important;
   }
 }

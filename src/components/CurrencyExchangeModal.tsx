@@ -203,11 +203,11 @@ interface QuickConvertModalProps {
   wallet: Wallet;
   shortfallBanner: BannerKind | null;
   shortfallMissing: number;
-  pendingRollCount: 1 | 10 | null;
+  pendingRollCount: 1 | 5 | 10 | null;
   onConvert: (
     recipeId: ExchangeRecipeId,
     times: number,
-    autoRollCount?: 1 | 10 | null
+    autoRollCount?: 1 | 5 | 10 | null
   ) => void;
   onClose: () => void;
 }

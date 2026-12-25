@@ -1,10 +1,14 @@
 import React, { useRef, useState } from 'react';
 import { Check, Clock, Eye, Gift, Info, Package, Plus, ShoppingBag, Sparkles, Star } from 'lucide-react';
-import { CURRENCY_META } from '../data/seedData';
+import { CRYSTAL_GEM_ICON, CURRENCY_META } from '../data/seedData';
 import { Skin, SkinCombo, Wallet } from '../types';
 import { getComboEffectivePrice, getCurrencyBalance, isFreeSkin } from '../utils/gachaEngine';
 import { paginateItems } from '../utils/pagination';
+import { CrystalBadge } from './CrystalBadge';
+import { CRYSTAL_PERMANENT_BANNER_ID } from './CrystalGachaPanel';
+import { CutoutImage } from './CutoutImage';
 import { PaginationBar } from './PaginationBar';
+import { formatSkinTierLabel, isCrystalSkin } from '../utils/skinTier';
 
 interface StoreShowcaseProps {
   skins: Skin[];
@@ -50,10 +54,16 @@ export const StoreShowcase: React.FC<StoreShowcaseProps> = ({
 
   const currency = CURRENCY_META[activeSkin.priceCurrency];
   const isOwned = ownedSkinIds.includes(activeSkin.id);
+  const isCrystal = activeSkin.specialTag === 'crystal';
+  const crystalCost =
+    typeof activeSkin.crystalGemCost === 'number' && activeSkin.crystalGemCost > 0
+      ? Math.round(activeSkin.crystalGemCost)
+      : 1;
   const isGacha = activeSkin.acquisitionType === 'gacha';
   const isFree = isFreeSkin(activeSkin);
   const canAfford =
     !isGacha &&
+    !isCrystal &&
     (isFree ||
       getCurrencyBalance(wallet, activeSkin.priceCurrency) >= activeSkin.priceAmount);
 
@@ -105,7 +115,7 @@ export const StoreShowcase: React.FC<StoreShowcaseProps> = ({
               <div className="flex items-center gap-2 text-xs text-slate-600 font-semibold">
                 <span>{activeSkin.character}</span>
                 <span aria-hidden="true">·</span>
-                <span className="text-amber-700">{activeSkin.tier}★</span>
+                <span className="text-amber-700">{formatSkinTierLabel(activeSkin.tier)}</span>
                 <span aria-hidden="true">·</span>
                 <span>{activeSkin.theme}</span>
               </div>
@@ -131,13 +141,18 @@ export const StoreShowcase: React.FC<StoreShowcaseProps> = ({
 
           {/* Center Skin Showcase Frame (clean white background preserved for skins) */}
           <div className="lg:col-span-5 order-1 lg:order-2 flex justify-center">
-            <div className="w-full max-w-md aspect-[4/3] rounded-2xl bg-white border border-white shadow-md overflow-hidden flex items-center justify-center p-3">
+            <div className="relative w-full max-w-md aspect-[4/3] rounded-2xl bg-white border border-white shadow-md overflow-hidden flex items-center justify-center p-3">
               <img
                 src={activeSkin.imageUrl}
                 alt={activeSkin.name}
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-contain"
               />
+              {isCrystal && (
+                <div className="absolute top-2.5 left-2.5">
+                  <CrystalBadge size="sm" surface="light" />
+                </div>
+              )}
             </div>
           </div>
 
@@ -163,7 +178,14 @@ export const StoreShowcase: React.FC<StoreShowcaseProps> = ({
             <div className="rounded-2xl bg-gradient-to-r from-amber-100 via-yellow-100 to-amber-200 border border-amber-300 p-3.5 shadow-sm space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  {isFree ? (
+                  {isCrystal ? (
+                    <CutoutImage
+                      src={CRYSTAL_GEM_ICON}
+                      alt="Đá Quý Crystal"
+                      autoCrop
+                      className="w-8 h-8 object-contain shrink-0"
+                    />
+                  ) : isFree ? (
                     <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
                       <Gift className="w-4 h-4" />
                     </div>
@@ -181,11 +203,13 @@ export const StoreShowcase: React.FC<StoreShowcaseProps> = ({
                           isFree ? 'text-emerald-700' : 'text-slate-900'
                         }`}
                       >
-                        {isGacha
-                          ? `${activeSkin.gachaPointCost ?? 999}`
-                          : isFree
-                            ? 'MIỄN PHÍ'
-                            : activeSkin.priceAmount.toLocaleString('vi-VN')}
+                        {isCrystal
+                          ? `${crystalCost}`
+                          : isGacha
+                            ? `${activeSkin.gachaPointCost ?? 999}`
+                            : isFree
+                              ? 'MIỄN PHÍ'
+                              : activeSkin.priceAmount.toLocaleString('vi-VN')}
                       </span>
                       {activeSkin.originalPrice && (
                         <span className="font-mono text-xs line-through text-slate-500 tabular-nums">
@@ -194,11 +218,13 @@ export const StoreShowcase: React.FC<StoreShowcaseProps> = ({
                       )}
                     </div>
                     <p className="text-[11px] font-semibold text-slate-700">
-                      {isGacha
-                        ? 'Huy Hiệu Gacha'
-                        : isFree
-                          ? 'Sự kiện Free · 0 Đá'
-                          : currency.name}
+                      {isCrystal
+                        ? 'Đá Quý Crystal'
+                        : isGacha
+                          ? 'Huy Hiệu Gacha'
+                          : isFree
+                            ? 'Sự kiện Free · 0 Đá'
+                            : currency.name}
                     </p>
                   </div>
                 </div>
@@ -209,6 +235,15 @@ export const StoreShowcase: React.FC<StoreShowcaseProps> = ({
                   <Check className="w-4 h-4" />
                   Đã sở hữu
                 </div>
+              ) : isCrystal ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenGachaBanner(CRYSTAL_PERMANENT_BANNER_ID)}
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-sky-600 hover:from-indigo-500 hover:to-sky-500 py-2.5 text-xs font-bold text-white transition-colors"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  Vào Banner Crystal
+                </button>
               ) : isGacha ? (
                 <button
                   type="button"
@@ -299,7 +334,13 @@ export const StoreShowcase: React.FC<StoreShowcaseProps> = ({
                         {skin.character} · {skin.theme}
                       </span>
                       <span className="inline-flex items-center gap-0.5 font-bold text-amber-600">
-                        {skin.tier}★ <Star className="w-3.5 h-3.5 fill-current" />
+                        {isCrystalSkin(skin) ? (
+                          formatSkinTierLabel(skin.tier)
+                        ) : (
+                          <>
+                            {skin.tier}★ <Star className="w-3.5 h-3.5 fill-current" />
+                          </>
+                        )}
                       </span>
                     </div>
                     <h4 className="text-lg font-bold text-slate-900 mt-1">
@@ -495,7 +536,7 @@ export const StoreShowcase: React.FC<StoreShowcaseProps> = ({
                               </div>
                               <div className="p-2.5">
                                 <p className="text-[11px] font-semibold text-slate-500 truncate">
-                                  {sk.character} · {sk.tier}★
+                                  {sk.character} · {formatSkinTierLabel(sk.tier)}
                                 </p>
                                 <p className="text-xs font-bold text-slate-900 truncate">
                                   {sk.name}

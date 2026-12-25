@@ -1,4 +1,6 @@
 import {
+  CRYSTAL_CHEST_CHARACTER_NAMES,
+  DEFAULT_CRYSTAL_FOUR_STAR_SKIN_IDS,
   INITIAL_BANNERS,
   INITIAL_CHARACTERS,
   INITIAL_COMBOS,
@@ -76,6 +78,12 @@ export function createDefaultData(): PersistedData {
       ownedSkinIds: [],
       claimedMilestones: [],
       boxPurchaseCounts: {},
+      crystalPity: 0,
+      crystalTotalRolls: 0,
+      crystalChestCount: 0,
+      crystalChestPicks: {},
+      crystalPoolSkinIds: [...DEFAULT_CRYSTAL_FOUR_STAR_SKIN_IDS],
+      crystalMaterials: {},
     },
     dirtyLocalKeys: [],
     updatedAt: 0,
@@ -96,30 +104,39 @@ export function sanitizePersistedData(raw: unknown): PersistedData {
   const primaryBannerId = resolvedBanners[0].id;
 
   const migratedSkins = (parsed.skins.length > 0 ? parsed.skins : defaults.skins).map(
-    (sk) =>
-      sk.acquisitionType === 'gacha'
+    (sk) => {
+      const normalizedTier =
+        sk.tier === 'crystal' ? ('crystal' as const) : sk.tier === 4 ? (4 as const) : (5 as const);
+      return sk.acquisitionType === 'gacha'
         ? {
             ...sk,
+            tier: normalizedTier,
             bannerId:
               !sk.bannerId || sk.bannerId === 'banner-gala-normal'
                 ? primaryBannerId
                 : sk.bannerId,
             gachaPointCost:
-              sk.gachaPointCost && sk.gachaPointCost > 0
+              normalizedTier === 'crystal'
                 ? sk.gachaPointCost
-                : sk.tier === 5
-                  ? 999
-                  : 399,
+                : sk.gachaPointCost && sk.gachaPointCost > 0
+                  ? sk.gachaPointCost
+                  : normalizedTier === 5
+                    ? 999
+                    : 399,
           }
         : {
             ...sk,
+            tier: normalizedTier,
             bannerId: undefined,
             gachaPointCost: undefined,
-          }
+          };
+    }
   );
 
   const gachaSkinIds = new Set(
-    migratedSkins.filter((s) => s.acquisitionType === 'gacha').map((s) => s.id)
+    migratedSkins
+      .filter((s) => s.acquisitionType === 'gacha' && s.tier !== 'crystal' && s.specialTag !== 'crystal')
+      .map((s) => s.id)
   );
   const sanitizedBanners = resolvedBanners.map((b) => ({
     ...b,
@@ -141,8 +158,55 @@ export function sanitizePersistedData(raw: unknown): PersistedData {
   const sanitizedPlotArcs = sanitizePlotArcs(parsed.plotArcs);
   const sanitizedPlotNodes = sanitizePlotNodes(parsed.plotNodes, sanitizedPlotArcs);
 
+  const sanitizedSkins = migratedSkins.map((sk) => {
+    const isCrystal = sk.tier === 'crystal' || sk.specialTag === 'crystal';
+    return {
+      ...sk,
+      tier: sk.tier === 'crystal' ? ('crystal' as const) : sk.tier === 4 ? (4 as const) : (5 as const),
+      specialTag: isCrystal ? ('crystal' as const) : undefined,
+      crystalGemCost: isCrystal
+        ? typeof sk.crystalGemCost === 'number' && sk.crystalGemCost > 0
+          ? Math.round(sk.crystalGemCost)
+          : 1
+        : undefined,
+    };
+  });
+
+  const cleanChestPicks: Record<string, number> = {};
+  const rawPicks = parsed.gachaState.crystalChestPicks;
+  if (rawPicks && typeof rawPicks === 'object') {
+    for (const [k, v] of Object.entries(rawPicks)) {
+      if (
+        CRYSTAL_CHEST_CHARACTER_NAMES.includes(
+          k as (typeof CRYSTAL_CHEST_CHARACTER_NAMES)[number]
+        ) &&
+        typeof v === 'number' &&
+        Number.isFinite(v) &&
+        v >= 0
+      ) {
+        cleanChestPicks[k] = Math.floor(v);
+      }
+    }
+  }
+
+  const rawPoolIds = Array.isArray(parsed.gachaState.crystalPoolSkinIds)
+    ? parsed.gachaState.crystalPoolSkinIds.filter(
+        (id): id is string => typeof id === 'string' && id.trim().length > 0
+      )
+    : [...DEFAULT_CRYSTAL_FOUR_STAR_SKIN_IDS];
+
+  const cleanMaterials: Record<string, number> = {};
+  const rawMaterials = parsed.gachaState.crystalMaterials;
+  if (rawMaterials && typeof rawMaterials === 'object') {
+    for (const [k, v] of Object.entries(rawMaterials)) {
+      if (typeof k === 'string' && k.trim() && typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        cleanMaterials[k.trim().slice(0, 60)] = Math.floor(v);
+      }
+    }
+  }
+
   return {
-    skins: migratedSkins,
+    skins: sanitizedSkins,
     combos: Array.isArray(parsed.combos) ? parsed.combos : defaults.combos,
     characters: sanitizedCharacters,
     weapons: sanitizedWeapons,
@@ -157,9 +221,33 @@ export function sanitizePersistedData(raw: unknown): PersistedData {
       ...parsed.gachaState,
       pity4: Math.max(0, Number(parsed.gachaState.pity4) || 0),
       pity5: Math.max(0, Number(parsed.gachaState.pity5) || 0),
+      crystalPity: Math.max(0, Math.floor(Number(parsed.gachaState.crystalPity) || 0)),
+      crystalTotalRolls: Math.max(
+        0,
+        Math.floor(Number(parsed.gachaState.crystalTotalRolls) || 0)
+      ),
+      crystalChestCount: Math.max(
+        0,
+        Math.floor(Number(parsed.gachaState.crystalChestCount) || 0)
+      ),
+      crystalChestPicks: cleanChestPicks,
+      crystalPoolSkinIds: Array.from(new Set(rawPoolIds)).slice(0, 4),
+      crystalMaterials: cleanMaterials,
       wallet: {
         ...defaults.gachaState.wallet,
         ...(parsed.gachaState.wallet || {}),
+        stonePurple: Math.max(
+          0,
+          Number(parsed.gachaState.wallet?.stonePurple ?? defaults.gachaState.wallet.stonePurple ?? 0) || 0
+        ),
+        crystalGem: Math.max(
+          0,
+          Number(parsed.gachaState.wallet?.crystalGem ?? defaults.gachaState.wallet.crystalGem ?? 0) || 0
+        ),
+        crystalShards: Math.max(
+          0,
+          Number(parsed.gachaState.wallet?.crystalShards ?? defaults.gachaState.wallet.crystalShards ?? 0) || 0
+        ),
       },
       ownedSkinIds: Array.isArray(parsed.gachaState.ownedSkinIds)
         ? parsed.gachaState.ownedSkinIds

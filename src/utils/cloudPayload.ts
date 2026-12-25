@@ -254,7 +254,7 @@ export function buildSkinCloudPayload(
     name: clampStr(skin.name.trim() || 'Trang phục', 120),
     character: clampStr(skin.character.trim() || 'Nhân vật', 80),
     theme: clampStr(skin.theme.trim() || 'Bộ sưu tập', 80),
-    tier: skin.tier === 4 ? 4 : 5,
+    tier: skin.tier === 'crystal' ? 'crystal' : skin.tier === 4 ? 4 : 5,
     acquisitionType: skin.acquisitionType,
     priceAmount: Math.max(0, Number(skin.priceAmount) || 0),
     priceCurrency: skin.priceCurrency,
@@ -272,7 +272,11 @@ export function buildSkinCloudPayload(
     payload.discountEndLabel = clampStr(skin.discountEndLabel.trim(), 80);
   }
   if (isGacha) {
-    payload.gachaPointCost = Math.max(0, Number(skin.gachaPointCost ?? 999) || 0);
+    if (typeof skin.gachaPointCost === 'number' && skin.gachaPointCost >= 0) {
+      payload.gachaPointCost = skin.gachaPointCost;
+    } else if (skin.tier !== 'crystal' && skin.specialTag !== 'crystal') {
+      payload.gachaPointCost = 999;
+    }
     if (skin.bannerId && skin.bannerId.trim()) {
       payload.bannerId = clampStr(skin.bannerId.trim(), 128);
     }
@@ -286,6 +290,13 @@ export function buildSkinCloudPayload(
   }
   if (skin.versionAdded && skin.versionAdded.trim()) {
     payload.versionAdded = clampStr(skin.versionAdded.trim(), 40);
+  }
+  if (skin.specialTag === 'crystal' || skin.tier === 'crystal') {
+    payload.specialTag = 'crystal';
+    payload.crystalGemCost =
+      typeof skin.crystalGemCost === 'number' && skin.crystalGemCost > 0
+        ? Math.round(skin.crystalGemCost)
+        : 1;
   }
 
   return payload;
@@ -616,6 +627,7 @@ export function buildNewsCloudPayload(
       slide.targetTab === 'shop' ||
       slide.targetTab === 'skins' ||
       slide.targetTab === 'gacha' ||
+      slide.targetTab === 'crystal' ||
       slide.targetTab === 'characters' ||
       slide.targetTab === 'weapons' ||
       slide.targetTab === 'atlas'
@@ -728,6 +740,26 @@ export function buildUserGachaStateCloudPayload(
       }
     }
   }
+  const chestPicks: Record<string, number> = {};
+  if (state.crystalChestPicks && typeof state.crystalChestPicks === 'object') {
+    for (const [k, v] of Object.entries(state.crystalChestPicks).slice(0, 20)) {
+      if (typeof v === 'number' && v >= 0) {
+        chestPicks[clampStr(k, 80)] = Math.floor(v);
+      }
+    }
+  }
+  const crystalPoolSkinIds = Array.isArray(state.crystalPoolSkinIds)
+    ? state.crystalPoolSkinIds.slice(0, 12).map((id) => clampStr(id, 128))
+    : [];
+  const crystalMaterials: Record<string, number> = {};
+  if (state.crystalMaterials && typeof state.crystalMaterials === 'object') {
+    for (const [k, v] of Object.entries(state.crystalMaterials).slice(0, 20)) {
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        crystalMaterials[clampStr(k, 60)] = Math.floor(v);
+      }
+    }
+  }
+
   return {
     wallet: {
       stoneNormal: Math.max(0, Number(state.wallet.stoneNormal) || 0),
@@ -735,6 +767,9 @@ export function buildUserGachaStateCloudPayload(
       ticketNormal: Math.max(0, Number(state.wallet.ticketNormal) || 0),
       ticketLimit: Math.max(0, Number(state.wallet.ticketLimit) || 0),
       gachaPoints: Math.max(0, Number(state.wallet.gachaPoints) || 0),
+      stonePurple: Math.max(0, Number(state.wallet.stonePurple) || 0),
+      crystalGem: Math.max(0, Number(state.wallet.crystalGem) || 0),
+      crystalShards: Math.max(0, Number(state.wallet.crystalShards) || 0),
     },
     ownedSkinIds: Array.isArray(state.ownedSkinIds)
       ? state.ownedSkinIds.slice(0, 500).map((id) => clampStr(id, 128))
@@ -746,6 +781,12 @@ export function buildUserGachaStateCloudPayload(
       ? state.claimedMilestones.slice(0, 50).map((n) => Math.max(0, Number(n) || 0))
       : [],
     boxPurchaseCounts: boxCounts,
+    crystalPity: Math.max(0, Math.floor(Number(state.crystalPity) || 0)),
+    crystalTotalRolls: Math.max(0, Math.floor(Number(state.crystalTotalRolls) || 0)),
+    crystalChestCount: Math.max(0, Math.floor(Number(state.crystalChestCount) || 0)),
+    crystalChestPicks: chestPicks,
+    crystalPoolSkinIds,
+    crystalMaterials,
   };
 }
 

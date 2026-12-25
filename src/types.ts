@@ -1,4 +1,6 @@
-export type SkinTier = 4 | 5;
+export type CharacterRarity = 4 | 5;
+
+export type SkinTier = 4 | 5 | 'crystal';
 
 export type SkinAcquisitionType = 'normal' | 'special' | 'gacha' | 'free';
 
@@ -9,7 +11,16 @@ export type CurrencyKind =
   | 'stone_star'
   | 'ticket_normal'
   | 'ticket_limit'
-  | 'gacha_points';
+  | 'gacha_points'
+  | 'stone_purple'
+  | 'crystal_gem'
+  | 'crystal_shards';
+
+export type CrystalMaterialKey =
+  | 'crystal_resin'
+  | 'equip_whetstone'
+  | 'equip_core'
+  | 'starlight_dust';
 
 export type ElementKey =
   | 'fire'
@@ -141,7 +152,7 @@ export interface CharacterDuoMember {
 export interface CharacterProfile {
   name: string;
   title: string;
-  rarity: SkinTier;
+  rarity: CharacterRarity;
   element: string;
   elementKey?: ElementKey;
   role: string;
@@ -177,6 +188,8 @@ export interface Skin {
   priceCurrency: CurrencyKind;
   gachaPointCost?: number;
   bannerId?: string;
+  specialTag?: 'crystal';
+  crystalGemCost?: number;
   imageUrl: string;
   splashUrl?: string;
   tagline: string;
@@ -192,6 +205,9 @@ export interface Wallet {
   ticketNormal: number;
   ticketLimit: number;
   gachaPoints: number;
+  stonePurple?: number;
+  crystalGem?: number;
+  crystalShards?: number;
 }
 
 export interface NewsSlide {
@@ -202,7 +218,7 @@ export interface NewsSlide {
   dateLabel: string;
   imageUrl: string;
   actionLabel: string;
-  targetTab: 'recommended' | 'shop' | 'skins' | 'gacha' | 'characters' | 'weapons' | 'atlas';
+  targetTab: 'recommended' | 'shop' | 'skins' | 'gacha' | 'crystal' | 'characters' | 'weapons' | 'atlas';
   targetBannerId?: string;
   targetSkinId?: string;
 }
@@ -264,6 +280,14 @@ export interface GachaPullItem {
   skinUnlocked?: Skin;
   isDuplicateSkin?: boolean;
   isSkinDrop?: boolean;
+  isCrystalGem?: boolean;
+  isCharacterChest?: boolean;
+  isMaterialDrop?: boolean;
+  materialKey?: CrystalMaterialKey;
+  materialAmount?: number;
+  crystalShardsEarned?: number;
+  rewardCurrency?: CurrencyKind;
+  rewardAmount?: number;
   iconUrl?: string;
 }
 
@@ -273,6 +297,16 @@ export interface GachaRollSummary {
   hasSkinDrop: boolean;
   totalPointsEarned: number;
   newSkinsUnlocked: Skin[];
+  isCrystalMode?: boolean;
+  crystalGemsEarned?: number;
+  crystalShardsEarned?: number;
+  characterChestsEarned?: number;
+  materialsEarned?: Array<{
+    key: CrystalMaterialKey;
+    name: string;
+    amount: number;
+    iconUrl: string;
+  }>;
 }
 
 export type ExchangeRecipeId =
@@ -280,6 +314,7 @@ export type ExchangeRecipeId =
   | 'stone_normal_to_ticket_limit'
   | 'stone_star_to_ticket_limit'
   | 'stone_normal_to_stone_star'
+  | 'stone_normal_to_stone_purple'
   | 'points_to_ticket_limit'
   | 'points_to_ticket_normal';
 

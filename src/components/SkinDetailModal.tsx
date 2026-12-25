@@ -1,9 +1,13 @@
 import React from 'react';
 import { Calendar, Check, Gift, Layers, Mic, Sparkles, Star, X } from 'lucide-react';
-import { CURRENCY_META } from '../data/seedData';
+import { CRYSTAL_GEM_ICON, CURRENCY_META } from '../data/seedData';
 import { CharacterProfile, Skin } from '../types';
 import { resolveCharacterDisplay } from '../utils/elementMeta';
 import { isFreeSkin } from '../utils/gachaEngine';
+import { CrystalBadge } from './CrystalBadge';
+import { CRYSTAL_PERMANENT_BANNER_ID } from './CrystalGachaPanel';
+import { CutoutImage } from './CutoutImage';
+import { formatSkinTierLabel, isCrystalSkin } from '../utils/skinTier';
 
 interface SkinDetailModalProps {
   skin: Skin | null;
@@ -29,6 +33,11 @@ export const SkinDetailModal: React.FC<SkinDetailModalProps> = ({
   if (!skin) return null;
 
   const currency = CURRENCY_META[skin.priceCurrency];
+  const isCrystal = skin.specialTag === 'crystal';
+  const crystalCost =
+    typeof skin.crystalGemCost === 'number' && skin.crystalGemCost > 0
+      ? Math.round(skin.crystalGemCost)
+      : 1;
   const isGacha = skin.acquisitionType === 'gacha';
   const isFree = isFreeSkin(skin);
 
@@ -49,14 +58,27 @@ export const SkinDetailModal: React.FC<SkinDetailModalProps> = ({
           <X className="w-5 h-5" />
         </button>
 
-        {/* Left white-bg artwork */}
-        <div className="md:col-span-6 bg-white border-b md:border-b-0 md:border-r border-slate-100 flex items-center justify-center p-6 min-h-[300px] md:min-h-[480px]">
-          <img
-            src={skin.imageUrl}
-            alt={skin.name}
-            referrerPolicy="no-referrer"
-            className="w-full h-full max-h-[440px] object-contain"
-          />
+        {/* Left artwork */}
+        <div className="relative md:col-span-6 bg-gradient-to-b from-slate-900/5 to-purple-900/10 border-b md:border-b-0 md:border-r border-slate-100 flex items-center justify-center p-6 min-h-[300px] md:min-h-[480px]">
+          {isCrystal ? (
+            <CutoutImage
+              src={skin.imageUrl}
+              alt={skin.name}
+              className="w-full h-full max-h-[440px] object-contain drop-shadow-xl"
+            />
+          ) : (
+            <img
+              src={skin.imageUrl}
+              alt={skin.name}
+              referrerPolicy="no-referrer"
+              className="w-full h-full max-h-[440px] object-contain"
+            />
+          )}
+          {isCrystal && (
+            <div className="absolute top-4 left-4">
+              <CrystalBadge size="md" surface="light" />
+            </div>
+          )}
         </div>
 
         {/* Right details */}
@@ -64,23 +86,32 @@ export const SkinDetailModal: React.FC<SkinDetailModalProps> = ({
           <div className="space-y-4">
             <div>
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                <span
-                  className={`inline-flex items-center gap-0.5 font-bold ${
-                    skin.tier === 5 ? 'text-amber-600' : 'text-purple-700'
-                  }`}
-                >
-                  {skin.tier}★ <Star className="w-3.5 h-3.5 fill-current" />
-                </span>
+                {isCrystalSkin(skin) ? (
+                  <span className="font-bold text-indigo-700">
+                    {formatSkinTierLabel(skin.tier)}
+                  </span>
+                ) : (
+                  <span
+                    className={`inline-flex items-center gap-0.5 font-bold ${
+                      skin.tier === 5 ? 'text-amber-600' : 'text-purple-700'
+                    }`}
+                  >
+                    {skin.tier}★ <Star className="w-3.5 h-3.5 fill-current" />
+                  </span>
+                )}
                 <span aria-hidden="true">·</span>
                 <span className="font-semibold text-slate-700">
-                  {skin.acquisitionType === 'gacha'
-                    ? 'Skin Gacha'
-                    : isFree
-                      ? 'Skin Miễn Phí (Free)'
-                      : skin.acquisitionType === 'special'
-                        ? 'Skin Đặc Biệt'
-                        : 'Skin Thường'}
+                  {isCrystal
+                    ? 'Skin Tag Crystal'
+                    : skin.acquisitionType === 'gacha'
+                      ? 'Skin Gacha'
+                      : isFree
+                        ? 'Skin Miễn Phí (Free)'
+                        : skin.acquisitionType === 'special'
+                          ? 'Skin Đặc Biệt'
+                          : 'Skin Thường'}
                 </span>
+                {isCrystal && <CrystalBadge size="xs" surface="light" />}
                 {skin.versionAdded && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -196,7 +227,14 @@ export const SkinDetailModal: React.FC<SkinDetailModalProps> = ({
             <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-2">
               <p className="text-xs text-slate-500 font-medium">Phương thức sở hữu</p>
               <div className="flex items-center gap-3">
-                {isFree ? (
+                {isCrystal ? (
+                  <CutoutImage
+                    src={CRYSTAL_GEM_ICON}
+                    alt="Đá Quý Crystal"
+                    autoCrop
+                    className="w-9 h-9 object-contain shrink-0"
+                  />
+                ) : isFree ? (
                   <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
                     <Gift className="w-5 h-5" />
                   </div>
@@ -210,21 +248,29 @@ export const SkinDetailModal: React.FC<SkinDetailModalProps> = ({
                 <div>
                   <p
                     className={`font-mono text-lg font-bold tabular-nums ${
-                      isFree ? 'text-emerald-700' : 'text-slate-900'
+                      isCrystal
+                        ? 'text-indigo-900'
+                        : isFree
+                          ? 'text-emerald-700'
+                          : 'text-slate-900'
                     }`}
                   >
-                    {isGacha
-                      ? `${skin.gachaPointCost ?? 999} Huy Hiệu Gacha`
-                      : isFree
-                        ? 'Miễn Phí (Free)'
-                        : `${skin.priceAmount.toLocaleString('vi-VN')} ${currency.name}`}
+                    {isCrystal
+                      ? `${crystalCost} Đá Quý Crystal`
+                      : isGacha
+                        ? `${skin.gachaPointCost ?? 999} Huy Hiệu Gacha`
+                        : isFree
+                          ? 'Miễn Phí (Free)'
+                          : `${skin.priceAmount.toLocaleString('vi-VN')} ${currency.name}`}
                   </p>
                   <p className="text-xs text-slate-500">
-                    {isGacha
-                      ? 'Quay Banner để nổ trực tiếp hoặc tích đủ Huy Hiệu đổi'
-                      : isFree
-                        ? 'Nhận miễn phí vĩnh viễn không tốn Đá'
-                        : 'Mua mở khóa vĩnh viễn trong kho trang phục'}
+                    {isCrystal
+                      ? 'Quay Banner Crystal Vĩnh Viễn để nhận Đá Quý đổi trang phục này'
+                      : isGacha
+                        ? 'Quay Banner để nổ trực tiếp hoặc tích đủ Huy Hiệu đổi'
+                        : isFree
+                          ? 'Nhận miễn phí vĩnh viễn không tốn Đá'
+                          : 'Mua mở khóa vĩnh viễn trong kho trang phục'}
                   </p>
                 </div>
               </div>
@@ -237,6 +283,18 @@ export const SkinDetailModal: React.FC<SkinDetailModalProps> = ({
                 <Check className="w-4 h-4" />
                 Đã sở hữu trong bộ sưu tập
               </div>
+            ) : isCrystal ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenGachaBanner(CRYSTAL_PERMANENT_BANNER_ID);
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-sky-600 hover:from-indigo-500 hover:to-sky-500 px-5 py-3 text-sm font-semibold text-white transition-colors"
+              >
+                <Sparkles className="w-4 h-4" />
+                Mở Banner Crystal Vĩnh Viễn
+              </button>
             ) : isGacha ? (
               <button
                 type="button"

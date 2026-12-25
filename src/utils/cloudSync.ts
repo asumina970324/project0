@@ -142,6 +142,8 @@ const SKIN_OPTIONAL_KEYS = [
   'discountEndLabel',
   'gachaPointCost',
   'bannerId',
+  'specialTag',
+  'crystalGemCost',
   'splashUrl',
   'effectSummary',
   'versionAdded',
@@ -2815,8 +2817,32 @@ export async function loadUserGachaStateCloud(
     const raw = snap.data() as Partial<GachaState>;
     return {
       ...(raw as GachaState),
+      wallet: {
+        stoneNormal: Math.max(0, Number(raw.wallet?.stoneNormal) || 0),
+        stoneStar: Math.max(0, Number(raw.wallet?.stoneStar) || 0),
+        ticketNormal: Math.max(0, Number(raw.wallet?.ticketNormal) || 0),
+        ticketLimit: Math.max(0, Number(raw.wallet?.ticketLimit) || 0),
+        gachaPoints: Math.max(0, Number(raw.wallet?.gachaPoints) || 0),
+        stonePurple: Math.max(0, Number(raw.wallet?.stonePurple ?? 5) || 0),
+        crystalGem: Math.max(0, Number(raw.wallet?.crystalGem ?? 0) || 0),
+        crystalShards: Math.max(0, Number(raw.wallet?.crystalShards ?? 0) || 0),
+      },
       pity4: Math.max(0, Number(raw.pity4) || 0),
       pity5: Math.max(0, Number(raw.pity5) || 0),
+      crystalPity: Math.max(0, Math.floor(Number(raw.crystalPity) || 0)),
+      crystalTotalRolls: Math.max(0, Math.floor(Number(raw.crystalTotalRolls) || 0)),
+      crystalChestCount: Math.max(0, Math.floor(Number(raw.crystalChestCount) || 0)),
+      crystalChestPicks:
+        raw.crystalChestPicks && typeof raw.crystalChestPicks === 'object'
+          ? raw.crystalChestPicks
+          : {},
+      crystalPoolSkinIds: Array.isArray(raw.crystalPoolSkinIds)
+        ? raw.crystalPoolSkinIds
+        : undefined,
+      crystalMaterials:
+        raw.crystalMaterials && typeof raw.crystalMaterials === 'object'
+          ? raw.crystalMaterials
+          : {},
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);

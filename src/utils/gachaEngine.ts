@@ -1,6 +1,24 @@
-import { EXCHANGE_RECIPES, SMALL_ITEM_META } from '../data/seedData';
+import {
+  CRYSTAL_BASE_GEM_RATE,
+  CRYSTAL_CHEST_CHARACTER_NAMES,
+  CRYSTAL_FIVE_STAR_CHARACTERS,
+  CRYSTAL_GEM_ICON,
+  CRYSTAL_HARD_PITY,
+  CRYSTAL_MULTI_STONE_TOTAL,
+  CRYSTAL_SHARD_DUPLICATE_AMOUNT,
+  CRYSTAL_SHARD_TO_GEM_COST,
+  CRYSTAL_SHARDS_ICON,
+  CRYSTAL_SINGLE_STONE_COST,
+  CRYSTAL_SOFT_PITY_GEM_RATE,
+  CRYSTAL_SOFT_PITY_START,
+  CRYSTAL_STONE_PURPLE_ICON,
+  CRYSTAL_UPGRADE_MATERIALS,
+  EXCHANGE_RECIPES,
+  SMALL_ITEM_META,
+} from '../data/seedData';
 import {
   BannerKind,
+  CrystalMaterialKey,
   CurrencyKind,
   ExchangeRecipeId,
   GachaMilestone,
@@ -12,6 +30,7 @@ import {
   SmallItemKey,
   Wallet,
 } from '../types';
+import { isCrystalSkin } from './skinTier';
 
 export interface GachaState {
   wallet: Wallet;
@@ -21,9 +40,17 @@ export interface GachaState {
   ownedSkinIds: string[];
   claimedMilestones: number[];
   boxPurchaseCounts: Record<string, number>;
+  crystalPity?: number;
+  crystalTotalRolls?: number;
+  crystalChestCount?: number;
+  crystalChestPicks?: Record<string, number>;
+  crystalPoolSkinIds?: string[];
+  crystalMaterials?: Record<string, number>;
 }
 
 const BADGE_ICON = '/assets/icons/gacha_badge.png';
+const STONE_NORMAL_ICON = '/assets/icons/stone_normal.png';
+const STONE_STAR_ICON = '/assets/icons/stone_star.png';
 
 export function getTicketBalance(wallet: Wallet, bannerKind: BannerKind): number {
   return bannerKind === 'limit' ? wallet.ticketLimit : wallet.ticketNormal;
@@ -52,6 +79,12 @@ export function getCurrencyBalance(wallet: Wallet, kind: CurrencyKind): number {
       return wallet.ticketLimit;
     case 'gacha_points':
       return wallet.gachaPoints;
+    case 'stone_purple':
+      return Math.max(0, wallet.stonePurple ?? 0);
+    case 'crystal_gem':
+      return Math.max(0, wallet.crystalGem ?? 0);
+    case 'crystal_shards':
+      return Math.max(0, wallet.crystalShards ?? 0);
   }
 }
 
@@ -76,6 +109,15 @@ export function updateCurrencyBalance(
       break;
     case 'gacha_points':
       next.gachaPoints = Math.max(0, next.gachaPoints + delta);
+      break;
+    case 'stone_purple':
+      next.stonePurple = Math.max(0, (next.stonePurple ?? 0) + delta);
+      break;
+    case 'crystal_gem':
+      next.crystalGem = Math.max(0, (next.crystalGem ?? 0) + delta);
+      break;
+    case 'crystal_shards':
+      next.crystalShards = Math.max(0, (next.crystalShards ?? 0) + delta);
       break;
   }
   return next;
@@ -157,7 +199,7 @@ export function executeGachaRoll(
       // Preserve pity5 progress (+1) so rare Nổ Skin doesn't wipe 40-roll Huy Hiệu guarantee
       pity5 += 1;
 
-      const fiveSkins = skinPool.filter((s) => s.tier === 5);
+      const fiveSkins = skinPool.filter((s) => s.tier === 5 && !isCrystalSkin(s));
       const fourSkins = skinPool.filter((s) => s.tier === 4);
       const pickFour = fourSkins.length > 0 && (fiveSkins.length === 0 || rng() < 0.4);
       const activePool = pickFour ? fourSkins : fiveSkins.length > 0 ? fiveSkins : skinPool;
@@ -572,3 +614,438 @@ export function purchaseSkinCombo(
     paidAmount: effectivePrice,
   };
 }
+
+export function getCrystalGemDropProbability(currentPity: number): number {
+  const cleanPity = Math.max(0, Math.floor(currentPity || 0));
+  const nextRollNumber = cleanPity + 1;
+  if (nextRollNumber >= CRYSTAL_HARD_PITY) {
+    return 1;
+  }
+  if (nextRollNumber >= CRYSTAL_SOFT_PITY_START) {
+    return CRYSTAL_SOFT_PITY_GEM_RATE;
+  }
+  return CRYSTAL_BASE_GEM_RATE;
+}
+
+export function getCrystalRollCost(
+  count: 1 | 5,
+  wallet: Wallet
+): {
+  currency: 'stone_normal';
+  amount: number;
+  canAfford: boolean;
+  available: number;
+  perRollStoneCost: number;
+} {
+  const normalBalance = getCurrencyBalance(wallet, 'stone_normal');
+  const normalCost = count === 5 ? CRYSTAL_MULTI_STONE_TOTAL : CRYSTAL_SINGLE_STONE_COST;
+  const perRollStoneCost = Math.round(normalCost / count);
+
+  return {
+    currency: 'stone_normal',
+    amount: normalCost,
+    canAfford: normalBalance >= normalCost,
+    available: normalBalance,
+    perRollStoneCost,
+  };
+}
+
+export function resolveCrystalFourStarPoolSkins(
+  allSkins: Skin[],
+  configuredIds?: string[]
+): Skin[] {
+  const fourStarSkins = allSkins.filter((s) => s.tier === 4 && !isCrystalSkin(s));
+  if (fourStarSkins.length === 0) return [];
+  const byId = new Map(fourStarSkins.map((s) => [s.id, s]));
+  const picked: Skin[] = [];
+  const seen = new Set<string>();
+
+  for (const id of configuredIds ?? []) {
+    const match = byId.get(id);
+    if (match && !seen.has(match.id)) {
+      picked.push(match);
+      seen.add(match.id);
+      if (picked.length === 4) break;
+    }
+  }
+  if (picked.length < 4) {
+    for (const skin of fourStarSkins) {
+      if (!seen.has(skin.id)) {
+        picked.push(skin);
+        seen.add(skin.id);
+        if (picked.length === 4) break;
+      }
+    }
+  }
+  return picked;
+}
+
+export function resolveCrystalFiveStarShopSkins(allSkins: Skin[]): Skin[] {
+  const nonCrystalSkins = allSkins.filter((s) => !isCrystalSkin(s));
+  const picked: Skin[] = [];
+  const seen = new Set<string>();
+
+  for (const targetChar of CRYSTAL_FIVE_STAR_CHARACTERS) {
+    const lowerTarget = targetChar.toLowerCase();
+    const match =
+      nonCrystalSkins.find(
+        (s) => s.tier === 5 && s.character.trim().toLowerCase() === lowerTarget
+      ) ||
+      nonCrystalSkins.find((s) => s.character.trim().toLowerCase() === lowerTarget);
+    if (match && !seen.has(match.id)) {
+      picked.push(match);
+      seen.add(match.id);
+    }
+  }
+  return picked;
+}
+
+export function executeCrystalGachaRoll(
+  state: GachaState,
+  count: 1 | 5,
+  poolFourStarSkins: Skin[],
+  featuredFiveStarSkins: Skin[] = [],
+  rng: () => number = Math.random
+):
+  | { nextState: GachaState; summary: GachaRollSummary }
+  | {
+      error: 'INSUFFICIENT_CRYSTAL_FUNDS';
+      currency: 'stone_normal';
+      needed: number;
+      available: number;
+    } {
+  const cost = getCrystalRollCost(count, state.wallet);
+  if (!cost.canAfford) {
+    return {
+      error: 'INSUFFICIENT_CRYSTAL_FUNDS',
+      currency: 'stone_normal',
+      needed: cost.amount,
+      available: cost.available,
+    };
+  }
+
+  let wallet = updateCurrencyBalance(state.wallet, 'stone_normal', -cost.amount);
+  let crystalPity = Math.max(0, state.crystalPity ?? 0);
+  let crystalTotalRolls = Math.max(0, state.crystalTotalRolls ?? 0);
+  let crystalChestCount = Math.max(0, state.crystalChestCount ?? 0);
+  const ownedSet = new Set(state.ownedSkinIds);
+  const nextMaterials: Record<string, number> = { ...(state.crystalMaterials ?? {}) };
+  const materialsEarnedMap = new Map<CrystalMaterialKey, number>();
+
+  const pulls: GachaPullItem[] = [];
+  const newSkinsUnlocked: Skin[] = [];
+  let highestRarity: 3 | 4 | 5 = 3;
+  let hasSkinDrop = false;
+  let crystalGemsEarned = 0;
+  let crystalShardsEarned = 0;
+  let characterChestsEarned = 0;
+
+  const validFiveStarPool = featuredFiveStarSkins.filter((s) => s.tier === 5 && !isCrystalSkin(s)).slice(0, 4);
+  const validFourStarPool = poolFourStarSkins.filter((s) => s.tier === 4 && !isCrystalSkin(s)).slice(0, 4);
+
+  for (let i = 0; i < count; i += 1) {
+    crystalTotalRolls += 1;
+    const gemProb = getCrystalGemDropProbability(crystalPity);
+    const isHardPity = crystalPity + 1 >= CRYSTAL_HARD_PITY;
+    const isSoftPity = !isHardPity && crystalPity + 1 >= CRYSTAL_SOFT_PITY_START;
+    const roll = rng();
+
+    if (roll < gemProb) {
+      crystalPity = 0;
+      crystalGemsEarned += 1;
+      wallet = updateCurrencyBalance(wallet, 'crystal_gem', 1);
+      highestRarity = 5;
+      pulls.push({
+        id: `crystal-pull-${crystalTotalRolls}-${i}`,
+        rarity: 5,
+        label: 'Đá Quý Crystal ×1',
+        sublabel: isHardPity
+          ? 'Bảo hiểm lượt 200 · Nổ Đá Quý Crystal! (Reset Pity về 0)'
+          : isSoftPity
+            ? 'Soft Pity 5% (185+) · Nổ Đá Quý Crystal! (Reset Pity về 0)'
+            : 'Cực Hiếm! Nổ Đá Quý Crystal (Reset Pity về 0)',
+        pointsEarned: 0,
+        isCrystalGem: true,
+        rewardCurrency: 'crystal_gem',
+        rewardAmount: 1,
+        iconUrl: CRYSTAL_GEM_ICON,
+      });
+      continue;
+    }
+
+    crystalPity += 1;
+
+    const chestProb = 0.03;
+    const fiveStarProb = validFiveStarPool.length > 0 ? 0.001 : 0;
+    const fourStarProb = validFourStarPool.length > 0 ? 0.10 : 0;
+    const shardsDropProb = 0.18;
+    const subRoll = rng();
+
+    if (subRoll < chestProb) {
+      crystalChestCount += 1;
+      characterChestsEarned += 1;
+      highestRarity = 5;
+      pulls.push({
+        id: `crystal-pull-${crystalTotalRolls}-${i}`,
+        rarity: 5,
+        label: 'Rương Nhân Vật Tự Chọn',
+        sublabel: 'Tự chọn 1 trong 4: Gris · Xaloben · Bertha · Sayuri',
+        pointsEarned: 0,
+        isCharacterChest: true,
+        iconUrl: CRYSTAL_STONE_PURPLE_ICON,
+      });
+    } else if (subRoll < chestProb + fiveStarProb && validFiveStarPool.length > 0) {
+      hasSkinDrop = true;
+      highestRarity = 5;
+      const chosen = validFiveStarPool[Math.floor(rng() * validFiveStarPool.length)];
+      const alreadyOwned = ownedSet.has(chosen.id);
+      if (!alreadyOwned) {
+        ownedSet.add(chosen.id);
+        newSkinsUnlocked.push(chosen);
+      } else {
+        wallet = updateCurrencyBalance(wallet, 'crystal_shards', CRYSTAL_SHARD_DUPLICATE_AMOUNT);
+        crystalShardsEarned += CRYSTAL_SHARD_DUPLICATE_AMOUNT;
+      }
+      pulls.push({
+        id: `crystal-pull-${crystalTotalRolls}-${i}`,
+        rarity: 5,
+        label: chosen.name,
+        sublabel: alreadyOwned
+          ? `${chosen.character} · Trùng Skin 5★ (+${CRYSTAL_SHARD_DUPLICATE_AMOUNT} Shards)`
+          : `${chosen.character} · Trang phục 5★`,
+        pointsEarned: 0,
+        skinUnlocked: chosen,
+        isDuplicateSkin: alreadyOwned,
+        isSkinDrop: true,
+        crystalShardsEarned: alreadyOwned ? CRYSTAL_SHARD_DUPLICATE_AMOUNT : undefined,
+        rewardCurrency: alreadyOwned ? 'crystal_shards' : undefined,
+        rewardAmount: alreadyOwned ? CRYSTAL_SHARD_DUPLICATE_AMOUNT : undefined,
+        iconUrl: alreadyOwned ? CRYSTAL_SHARDS_ICON : chosen.imageUrl,
+      });
+    } else if (subRoll < chestProb + fiveStarProb + fourStarProb && validFourStarPool.length > 0) {
+      hasSkinDrop = true;
+      if (4 > highestRarity) highestRarity = 4;
+      const chosen = validFourStarPool[Math.floor(rng() * validFourStarPool.length)];
+      const alreadyOwned = ownedSet.has(chosen.id);
+      if (!alreadyOwned) {
+        ownedSet.add(chosen.id);
+        newSkinsUnlocked.push(chosen);
+      } else {
+        wallet = updateCurrencyBalance(wallet, 'crystal_shards', CRYSTAL_SHARD_DUPLICATE_AMOUNT);
+        crystalShardsEarned += CRYSTAL_SHARD_DUPLICATE_AMOUNT;
+      }
+      pulls.push({
+        id: `crystal-pull-${crystalTotalRolls}-${i}`,
+        rarity: 4,
+        label: chosen.name,
+        sublabel: alreadyOwned
+          ? `${chosen.character} · Trùng Skin 4★ (+${CRYSTAL_SHARD_DUPLICATE_AMOUNT} Shards)`
+          : `${chosen.character} · Trang phục 4★`,
+        pointsEarned: 0,
+        skinUnlocked: chosen,
+        isDuplicateSkin: alreadyOwned,
+        isSkinDrop: true,
+        crystalShardsEarned: alreadyOwned ? CRYSTAL_SHARD_DUPLICATE_AMOUNT : undefined,
+        rewardCurrency: alreadyOwned ? 'crystal_shards' : undefined,
+        rewardAmount: alreadyOwned ? CRYSTAL_SHARD_DUPLICATE_AMOUNT : undefined,
+        iconUrl: alreadyOwned ? CRYSTAL_SHARDS_ICON : chosen.imageUrl,
+      });
+    } else if (subRoll < chestProb + fiveStarProb + fourStarProb + shardsDropProb) {
+      const shardAmount = Math.floor(rng() * 80) + 20; // 20 to 99 shards
+      crystalShardsEarned += shardAmount;
+      wallet = updateCurrencyBalance(wallet, 'crystal_shards', shardAmount);
+      if (4 > highestRarity) highestRarity = 4;
+      pulls.push({
+        id: `crystal-pull-${crystalTotalRolls}-${i}`,
+        rarity: 4,
+        label: `Crystal Shards ×${shardAmount}`,
+        sublabel: `Nhận trực tiếp ${shardAmount} Crystal Shards từ Banner Crystal!`,
+        pointsEarned: 0,
+        rewardCurrency: 'crystal_shards',
+        rewardAmount: shardAmount,
+        iconUrl: CRYSTAL_SHARDS_ICON,
+      });
+    } else {
+      const matRoll = rng();
+      const matKey: CrystalMaterialKey =
+        matRoll < 0.22
+          ? 'crystal_resin'
+          : matRoll < 0.42
+            ? 'equip_core'
+            : matRoll < 0.72
+              ? 'equip_whetstone'
+              : 'starlight_dust';
+      const meta = CRYSTAL_UPGRADE_MATERIALS[matKey];
+      nextMaterials[matKey] = Math.max(0, nextMaterials[matKey] ?? 0) + meta.dropAmount;
+      materialsEarnedMap.set(matKey, (materialsEarnedMap.get(matKey) ?? 0) + meta.dropAmount);
+      if (meta.rarity > highestRarity) highestRarity = meta.rarity;
+      pulls.push({
+        id: `crystal-pull-${crystalTotalRolls}-${i}`,
+        rarity: meta.rarity,
+        label: `${meta.name} ×${meta.dropAmount}`,
+        sublabel: meta.shortDesc,
+        pointsEarned: 0,
+        isMaterialDrop: true,
+        materialKey: matKey,
+        materialAmount: meta.dropAmount,
+        iconUrl: meta.iconUrl,
+      });
+    }
+  }
+
+  const materialsEarned = Array.from(materialsEarnedMap.entries()).map(([key, amount]) => {
+    const meta = CRYSTAL_UPGRADE_MATERIALS[key];
+    return {
+      key,
+      name: meta.name,
+      amount,
+      iconUrl: meta.iconUrl,
+    };
+  });
+
+  return {
+    nextState: {
+      ...state,
+      wallet,
+      crystalPity,
+      crystalTotalRolls,
+      crystalChestCount,
+      crystalMaterials: nextMaterials,
+      ownedSkinIds: Array.from(ownedSet),
+    },
+    summary: {
+      pulls,
+      highestRarity,
+      hasSkinDrop,
+      totalPointsEarned: 0,
+      newSkinsUnlocked,
+      isCrystalMode: true,
+      crystalGemsEarned,
+      crystalShardsEarned,
+      characterChestsEarned,
+      materialsEarned,
+    },
+  };
+}
+
+export function openCrystalCharacterChest(
+  state: GachaState,
+  characterName: string
+):
+  | { ok: true; nextState: GachaState; pickedCharacter: string }
+  | { ok: false; reason: string } {
+  const chestCount = Math.max(0, state.crystalChestCount ?? 0);
+  if (chestCount < 1) {
+    return {
+      ok: false,
+      reason: 'Hiện chưa có Rương Nhân Vật Tự Chọn nào trong túi.',
+    };
+  }
+  const canonical = CRYSTAL_CHEST_CHARACTER_NAMES.find(
+    (name) => name.toLowerCase() === characterName.trim().toLowerCase()
+  );
+  if (!canonical) {
+    return {
+      ok: false,
+      reason: 'Nhân vật không nằm trong danh sách tự chọn của rương.',
+    };
+  }
+
+  const prevPicks = state.crystalChestPicks ?? {};
+  const nextPicks: Record<string, number> = {
+    ...prevPicks,
+    [canonical]: Math.max(0, prevPicks[canonical] ?? 0) + 1,
+  };
+
+  return {
+    ok: true,
+    pickedCharacter: canonical,
+    nextState: {
+      ...state,
+      crystalChestCount: chestCount - 1,
+      crystalChestPicks: nextPicks,
+    },
+  };
+}
+
+export function redeemCrystalSkinWithGem(
+  wallet: Wallet,
+  ownedSkinIds: string[],
+  skin: Skin
+): { ok: true; wallet: Wallet; ownedSkinIds: string[] } | { ok: false; reason: string } {
+  if (!isCrystalSkin(skin)) {
+    return {
+      ok: false,
+      reason: 'Skin này chưa thuộc bậc Crystal để đổi bằng Đá Quý Crystal.',
+    };
+  }
+  if (ownedSkinIds.includes(skin.id)) {
+    return { ok: false, reason: 'Bạn đã sở hữu trang phục Crystal này.' };
+  }
+  const gemCost =
+    typeof skin.crystalGemCost === 'number' && skin.crystalGemCost > 0
+      ? Math.round(skin.crystalGemCost)
+      : 1;
+  const available = getCurrencyBalance(wallet, 'crystal_gem');
+  if (available < gemCost) {
+    return {
+      ok: false,
+      reason: `Chưa đủ Đá Quý Crystal (cần ${gemCost}, hiện có ${available}).`,
+    };
+  }
+  const nextWallet = updateCurrencyBalance(wallet, 'crystal_gem', -gemCost);
+  return {
+    ok: true,
+    wallet: nextWallet,
+    ownedSkinIds: [...ownedSkinIds, skin.id],
+  };
+}
+
+export function redeemCrystalGemWithShards(
+  wallet: Wallet,
+  count = 1
+): { ok: true; wallet: Wallet } | { ok: false; reason: string } {
+  if (!Number.isInteger(count) || count <= 0) {
+    return { ok: false, reason: 'Số lượng Đá Quý đổi phải lớn hơn 0.' };
+  }
+  const cost = CRYSTAL_SHARD_TO_GEM_COST * count;
+  const available = getCurrencyBalance(wallet, 'crystal_shards');
+  if (available < cost) {
+    return {
+      ok: false,
+      reason: `Chưa đủ Crystal Shards (cần ${cost.toLocaleString('en-US')}, hiện có ${available.toLocaleString('en-US')}).`,
+    };
+  }
+  let nextWallet = updateCurrencyBalance(wallet, 'crystal_shards', -cost);
+  nextWallet = updateCurrencyBalance(nextWallet, 'crystal_gem', count);
+  return { ok: true, wallet: nextWallet };
+}
+
+export function redeemSkinWithCrystalShards(
+  wallet: Wallet,
+  ownedSkinIds: string[],
+  skin: Skin,
+  shardCost: number
+): { ok: true; wallet: Wallet; ownedSkinIds: string[] } | { ok: false; reason: string } {
+  if (ownedSkinIds.includes(skin.id)) {
+    return { ok: false, reason: 'Bạn đã sở hữu trang phục này.' };
+  }
+  if (!Number.isFinite(shardCost) || shardCost <= 0) {
+    return { ok: false, reason: 'Giá đổi Crystal Shards không hợp lệ.' };
+  }
+  const available = getCurrencyBalance(wallet, 'crystal_shards');
+  if (available < shardCost) {
+    return {
+      ok: false,
+      reason: `Chưa đủ Crystal Shards (cần ${shardCost.toLocaleString('en-US')}, hiện có ${available.toLocaleString('en-US')}).`,
+    };
+  }
+  const nextWallet = updateCurrencyBalance(wallet, 'crystal_shards', -shardCost);
+  return {
+    ok: true,
+    wallet: nextWallet,
+    ownedSkinIds: [...ownedSkinIds, skin.id],
+  };
+}
+
+

@@ -82,5 +82,21 @@ test('firestore.rules enforces Eight Pillars and covers every blueprint collecti
     rulesText,
     /match \/workspaces\/\{workspaceId\}[\s\S]*?allow get:[\s\S]*?resource == null/
   );
+  for (const crystalField of [
+    'specialTag',
+    'crystalGemCost',
+    'stonePurple',
+    'crystalGem',
+    'crystalShards',
+    'crystalPity',
+    'crystalTotalRolls',
+    'crystalChestCount',
+    'crystalChestPicks',
+    'crystalPoolSkinIds',
+    'crystalMaterials',
+    'crystal',
+  ]) {
+    assert.ok(rulesText.includes(`'${crystalField}'`), `Missing Crystal field in firestore.rules: ${crystalField}`);
+  }
   assert.ok(Object.keys(blueprint.firestore).length >= 10);
 });

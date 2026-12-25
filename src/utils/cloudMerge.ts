@@ -69,6 +69,8 @@ function stableSkinSignature(sk: Skin): string {
     effectSummary: (sk.effectSummary || '').trim(),
     versionAdded: (sk.versionAdded || '').trim(),
     releaseDate: (sk.releaseDate || '').trim(),
+    specialTag: sk.specialTag ?? null,
+    crystalGemCost: sk.crystalGemCost ?? null,
   });
 }
 
@@ -213,7 +215,7 @@ export function parseSkinFromPayload(
     name: String(raw.name || 'Trang phục'),
     character: String(raw.character || 'Nhân vật'),
     theme: String(raw.theme || 'Bộ sưu tập'),
-    tier: raw.tier === 4 ? 4 : 5,
+    tier: raw.tier === 'crystal' ? 'crystal' : raw.tier === 4 ? 4 : 5,
     acquisitionType:
       raw.acquisitionType === 'normal' ||
       raw.acquisitionType === 'special' ||
@@ -239,6 +241,13 @@ export function parseSkinFromPayload(
   }
   if (typeof raw.versionAdded === 'string' && raw.versionAdded) {
     sk.versionAdded = raw.versionAdded;
+  }
+  if (raw.specialTag === 'crystal' || raw.tier === 'crystal') {
+    sk.specialTag = 'crystal';
+    sk.crystalGemCost =
+      typeof raw.crystalGemCost === 'number' && raw.crystalGemCost > 0
+        ? Math.round(raw.crystalGemCost)
+        : 1;
   }
   return sk;
 }

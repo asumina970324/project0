@@ -42,12 +42,13 @@ test('collectSortedVersions and groupSkinsByMode divide skins by versionAdded', 
 
   const all = [noVerSkin, ...defaults.skins, extraSkin];
   const versions = collectSortedVersions(all);
-  assert.deepEqual(versions, ['Ver 2.5', 'Ver 2.4', 'Ver 2.3', UNSPECIFIED_VERSION_LABEL]);
+  assert.deepEqual(versions, ['Ver 2.6', 'Ver 2.5', 'Ver 2.4', 'Ver 2.3', UNSPECIFIED_VERSION_LABEL]);
 
   const grouped = groupSkinsByMode(all, 'version');
-  assert.equal(grouped[0].groupTitle, 'Ver 2.5');
-  assert.equal(grouped[0].items.length, 1);
-  assert.equal(grouped[1].groupTitle, 'Ver 2.4');
-  assert.equal(grouped[2].groupTitle, 'Ver 2.3');
-  assert.equal(grouped[3].groupTitle, UNSPECIFIED_VERSION_LABEL);
+  assert.equal(grouped[0].groupTitle, 'Ver 2.6');
+  assert.equal(grouped[1].groupTitle, 'Ver 2.5');
+  assert.equal(grouped[1].items.length, 1);
+  assert.equal(grouped[2].groupTitle, 'Ver 2.4');
+  assert.equal(grouped[3].groupTitle, 'Ver 2.3');
+  assert.equal(grouped[4].groupTitle, UNSPECIFIED_VERSION_LABEL);
 });

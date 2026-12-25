@@ -181,7 +181,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'workspaceId', 'name', 'character', 'theme', 'tier',
           'acquisitionType', 'priceAmount', 'originalPrice', 'discountEndLabel',
-          'priceCurrency', 'gachaPointCost', 'bannerId', 'imageUrl', 'splashUrl',
+          'priceCurrency', 'gachaPointCost', 'bannerId', 'specialTag', 'crystalGemCost',
+          'imageUrl', 'splashUrl',
           'tagline', 'description', 'effectSummary', 'versionAdded', 'releaseDate',
           'updatedByUid', 'createdAt', 'updatedAt'
         ])
@@ -190,14 +191,16 @@ service cloud.firestore {
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
         && data.character is string && data.character.size() >= 1 && data.character.size() <= 80
         && data.theme is string && data.theme.size() >= 1 && data.theme.size() <= 80
-        && (data.tier == 4 || data.tier == 5)
+        && (data.tier == 4 || data.tier == 5 || data.tier == 'crystal')
         && data.acquisitionType in ['normal', 'special', 'gacha', 'free']
         && data.priceAmount is number && data.priceAmount >= 0
         && isOptionalNumber(data, 'originalPrice', 0)
         && isOptionalString(data, 'discountEndLabel', 80)
-        && data.priceCurrency in ['stone_normal', 'stone_star', 'ticket_normal', 'ticket_limit', 'gacha_points']
+        && data.priceCurrency in ['stone_normal', 'stone_star', 'ticket_normal', 'ticket_limit', 'gacha_points', 'stone_purple', 'crystal_gem', 'crystal_shards']
         && isOptionalNumber(data, 'gachaPointCost', 0)
         && isOptionalString(data, 'bannerId', 128)
+        && (!('specialTag' in data) || data.specialTag == null || data.specialTag in ['crystal'])
+        && isOptionalNumber(data, 'crystalGemCost', 1)
         && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 850000
         && isOptionalString(data, 'splashUrl', 850000)
         && data.tagline is string && data.tagline.size() <= 300
@@ -350,7 +353,7 @@ service cloud.firestore {
         && data.dateLabel is string && data.dateLabel.size() <= 80
         && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 850000
         && data.actionLabel is string && data.actionLabel.size() <= 60
-        && data.targetTab in ['recommended', 'shop', 'skins', 'gacha', 'characters', 'weapons', 'atlas']
+        && data.targetTab in ['recommended', 'shop', 'skins', 'gacha', 'crystal', 'characters', 'weapons', 'atlas']
         && isOptionalString(data, 'targetBannerId', 128)
         && isOptionalString(data, 'targetSkinId', 128)
         && data.updatedByUid is string && data.updatedByUid == request.auth.uid && data.updatedByUid.size() <= 128
@@ -445,12 +448,15 @@ service cloud.firestore {
     function isValidWallet(w) {
       return w is map
         && w.keys().hasAll(['stoneNormal', 'stoneStar', 'ticketNormal', 'ticketLimit', 'gachaPoints'])
-        && w.keys().hasOnly(['stoneNormal', 'stoneStar', 'ticketNormal', 'ticketLimit', 'gachaPoints'])
+        && w.keys().hasOnly(['stoneNormal', 'stoneStar', 'ticketNormal', 'ticketLimit', 'gachaPoints', 'stonePurple', 'crystalGem', 'crystalShards'])
         && w.stoneNormal is number && w.stoneNormal >= 0
         && w.stoneStar is number && w.stoneStar >= 0
         && w.ticketNormal is number && w.ticketNormal >= 0
         && w.ticketLimit is number && w.ticketLimit >= 0
-        && w.gachaPoints is number && w.gachaPoints >= 0;
+        && w.gachaPoints is number && w.gachaPoints >= 0
+        && isOptionalNumber(w, 'stonePurple', 0)
+        && isOptionalNumber(w, 'crystalGem', 0)
+        && isOptionalNumber(w, 'crystalShards', 0);
     }
 
     function isValidUserGachaState(data) {
@@ -460,7 +466,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'wallet', 'ownedSkinIds', 'totalRolls', 'pity4', 'pity5',
-          'claimedMilestones', 'boxPurchaseCounts', 'updatedAt'
+          'claimedMilestones', 'boxPurchaseCounts', 'crystalPity', 'crystalTotalRolls',
+          'crystalChestCount', 'crystalChestPicks', 'crystalPoolSkinIds', 'crystalMaterials', 'updatedAt'
         ])
         && isValidWallet(data.wallet)
         && isValidStringList(data.ownedSkinIds, 500)
@@ -469,6 +476,12 @@ service cloud.firestore {
         && data.pity5 is number && data.pity5 >= 0
         && data.claimedMilestones is list && data.claimedMilestones.size() <= 50
         && data.boxPurchaseCounts is map && data.boxPurchaseCounts.size() <= 50
+        && isOptionalNumber(data, 'crystalPity', 0)
+        && isOptionalNumber(data, 'crystalTotalRolls', 0)
+        && isOptionalNumber(data, 'crystalChestCount', 0)
+        && (!('crystalChestPicks' in data) || data.crystalChestPicks == null || (data.crystalChestPicks is map && data.crystalChestPicks.size() <= 20))
+        && (!('crystalPoolSkinIds' in data) || data.crystalPoolSkinIds == null || isValidStringList(data.crystalPoolSkinIds, 12))
+        && (!('crystalMaterials' in data) || data.crystalMaterials == null || (data.crystalMaterials is map && data.crystalMaterials.size() <= 20))
         && data.updatedAt is timestamp;
     }
 
@@ -578,8 +591,9 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'name', 'character', 'theme', 'tier', 'acquisitionType', 'priceAmount',
             'originalPrice', 'discountEndLabel', 'priceCurrency', 'gachaPointCost',
-            'bannerId', 'imageUrl', 'splashUrl', 'tagline', 'description',
-            'effectSummary', 'versionAdded', 'releaseDate', 'updatedByUid', 'updatedAt'
+            'bannerId', 'specialTag', 'crystalGemCost', 'imageUrl', 'splashUrl',
+            'tagline', 'description', 'effectSummary', 'versionAdded', 'releaseDate',
+            'updatedByUid', 'updatedAt'
           ])
           && isWorkspaceDirectEditor(workspaceId);
 
@@ -959,7 +973,8 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'wallet', 'ownedSkinIds', 'totalRolls', 'pity4', 'pity5',
-          'claimedMilestones', 'boxPurchaseCounts', 'updatedAt'
+          'claimedMilestones', 'boxPurchaseCounts', 'crystalPity', 'crystalTotalRolls',
+          'crystalChestCount', 'crystalChestPicks', 'crystalPoolSkinIds', 'crystalMaterials', 'updatedAt'
         ]);
 
       allow delete: if isVerifiedSignedIn()

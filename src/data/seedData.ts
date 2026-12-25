@@ -1,5 +1,6 @@
 import {
   CharacterProfile,
+  CrystalMaterialKey,
   ExchangeRecipe,
   GachaBanner,
   GachaMilestone,
@@ -12,6 +13,87 @@ import {
   WeaponProfile,
 } from '../types';
 import { createDefaultLonnyMandayProfile } from '../utils/elementMeta';
+
+export const CRYSTAL_STONE_PURPLE_ICON = '/assets/aistudio/image_a4bb373d.png';
+export const CRYSTAL_GEM_ICON = '/assets/aistudio/image_a8617534.png';
+export const CRYSTAL_SHARDS_ICON = '/assets/aistudio/image_c1f9a3a0.png';
+export const CRYSTAL_TAG_BADGE_ICON = '/assets/aistudio/image_1797f4d5.png';
+export const CRYSTAL_FIRST_SKIN_IMAGE = '/assets/aistudio/image_85b8cff9.png';
+
+export const CRYSTAL_SINGLE_STONE_COST = 160;
+export const CRYSTAL_MULTI_STONE_PER_ROLL = 145;
+export const CRYSTAL_MULTI_STONE_TOTAL = CRYSTAL_MULTI_STONE_PER_ROLL * 5;
+export const CRYSTAL_SOFT_PITY_START = 185;
+export const CRYSTAL_HARD_PITY = 200;
+export const CRYSTAL_BASE_GEM_RATE = 0.0015;
+export const CRYSTAL_SOFT_PITY_GEM_RATE = 0.05;
+
+export const CRYSTAL_SHARD_DUPLICATE_AMOUNT = 100;
+export const CRYSTAL_SHARD_TO_GEM_COST = 2100;
+export const CRYSTAL_SHARD_FIVE_STAR_COST = 1100;
+export const CRYSTAL_SHARD_FOUR_STAR_COST = 110;
+export const CRYSTAL_FIVE_STAR_CHARACTERS = ['Janelle', 'Gladius'] as const;
+
+export interface CrystalUpgradeMaterialMeta {
+  key: CrystalMaterialKey;
+  name: string;
+  shortDesc: string;
+  rarity: 3 | 4;
+  dropAmount: number;
+  iconUrl: string;
+}
+
+export const CRYSTAL_UPGRADE_MATERIALS: Record<
+  CrystalMaterialKey,
+  CrystalUpgradeMaterialMeta
+> = {
+  crystal_resin: {
+    key: 'crystal_resin',
+    name: 'Nhựa Cô Đọng Pha Lê',
+    shortDesc: 'Nhựa năng lượng dùng mở ải & luyện nguyên liệu trang bị',
+    rarity: 4,
+    dropAmount: 1,
+    iconUrl: '/assets/icons/item_moon_resin.png',
+  },
+  equip_core: {
+    key: 'equip_core',
+    name: 'Lõi Tinh Luyện Trang Bị',
+    shortDesc: 'Lõi hợp kim nâng bậc & đột phá trang bị',
+    rarity: 4,
+    dropAmount: 1,
+    iconUrl: '/assets/icons/item_time_hourglass.png',
+  },
+  equip_whetstone: {
+    key: 'equip_whetstone',
+    name: 'Tinh Chất Mài Trang Bị',
+    shortDesc: 'Nguyên liệu tăng cấp & cường hóa trang bị',
+    rarity: 3,
+    dropAmount: 3,
+    iconUrl: '/assets/icons/item_stamina_vial.png',
+  },
+  starlight_dust: {
+    key: 'starlight_dust',
+    name: 'Bụi Sao Cường Hóa',
+    shortDesc: 'Tinh bụi pha lê hỗ trợ nâng cấp phụ kiện trang bị',
+    rarity: 3,
+    dropAmount: 5,
+    iconUrl: '/assets/icons/stone_normal.png',
+  },
+};
+
+export const CRYSTAL_CHEST_CHARACTER_NAMES = [
+  'Gris',
+  'Xaloben',
+  'Bertha',
+  'Sayuri',
+] as const;
+
+export const DEFAULT_CRYSTAL_FOUR_STAR_SKIN_IDS = [
+  'skin-custom-1798103581720',
+  'skin-custom-1797877007928',
+  'skin-custom-1797078374915',
+  'skin-custom-1797076396947',
+] as const;
 
 export const CURRENCY_META = {
   stone_normal: {
@@ -44,6 +126,24 @@ export const CURRENCY_META = {
     icon: '/assets/icons/gacha_badge.png',
     desc: 'Huy hiệu sao nhận được khi quay Gacha để đổi Skin 5 sao tại Shop Đổi Huy Hiệu.',
   },
+  stone_purple: {
+    name: 'Đá Tím Crystal',
+    shortName: 'Đá Tím',
+    icon: '/assets/aistudio/image_a4bb373d.png',
+    desc: 'Tinh thể phụ trợ lưu trữ.',
+  },
+  crystal_gem: {
+    name: 'Đá Quý Crystal',
+    shortName: 'Đá Quý',
+    icon: '/assets/aistudio/image_a8617534.png',
+    desc: 'Bảo thạch hiếm từ Banner Crystal (bảo hiểm 200 lượt hoặc đổi 2,100 Crystal Shards), dùng đổi trực tiếp Skin bậc Crystal.',
+  },
+  crystal_shards: {
+    name: 'Crystal Shards',
+    shortName: 'Shards',
+    icon: '/assets/aistudio/image_c1f9a3a0.png',
+    desc: 'Nhận +100 Crystal Shards khi trùng skin tại Banner Crystal. Đổi 2,100 Shards = 1 Đá Quý Crystal, 1,100 Shards = Skin 5★ Janelle/Gladius, hoặc 110 Shards = Skin 4★ Pool.',
+  },
 } as const;
 
 export const INITIAL_WALLET: Wallet = {
@@ -52,6 +152,9 @@ export const INITIAL_WALLET: Wallet = {
   ticketNormal: 12,
   ticketLimit: 18,
   gachaPoints: 180,
+  stonePurple: 5,
+  crystalGem: 0,
+  crystalShards: 0,
 };
 
 export const INITIAL_CHARACTERS: CharacterProfile[] = [
@@ -547,6 +650,26 @@ export const INITIAL_SKINS: Skin[] = [
     effectSummary: 'Ấn Bản Kỷ Niệm · Khung Hồ Sơ Đặc Biệt · Nhạc nền Dạ Tiệc',
     versionAdded: 'Ver 2.4',
     releaseDate: '2026-12-05',
+  },
+  {
+    id: 'skin-crystal-moonlit-reverie',
+    name: 'Nguyệt Mộng Pha Lê (Moonlit Reverie)',
+    character: 'Bertha',
+    theme: 'Crystal',
+    tier: 'crystal',
+    acquisitionType: 'gacha',
+    priceAmount: 1,
+    priceCurrency: 'crystal_gem',
+    specialTag: 'crystal',
+    crystalGemCost: 1,
+    imageUrl: '/assets/aistudio/image_85b8cff9.png',
+    splashUrl: '/assets/aistudio/image_85b8cff9.png',
+    tagline: 'Bậc Crystal Đầu Tiên · Bertha · Đổi bằng Đá Quý Crystal',
+    description:
+      'Trang phục bậc Crystal đầu tiên của Bertha với lụa tím trăng non, nến thơm và vầng cực quang pha lê ngũ sắc. Sở hữu trực tiếp qua Shop Đá Quý Crystal.',
+    effectSummary: 'Bậc CRYSTAL Độc Quyền · Hiệu ứng Cực Quang Pha Lê · Hoạt ảnh Nghỉ Trăng',
+    versionAdded: 'Ver 2.6',
+    releaseDate: '2026-12-25',
   },
 ];
 
