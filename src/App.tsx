@@ -163,16 +163,22 @@ import {
 } from './utils/plotAtlas';
 
 import {
+  APPLIED_SNAPSHOT_TS_KEY,
+  BUNDLED_SNAPSHOT_UPDATED_AT,
   clearAllPersistedTargets,
   createDefaultData,
   ensureBuiltInSpecialCharacters,
   fetchServerState,
+  fetchStaticSnapshot,
+  getBundledStaticSnapshot,
   loadIndexedDbState,
   loadLocalStorageSync,
   PersistedData,
   persistAllTargets,
   removeBannerAndReassign,
+  resolveHydratedStartupState,
   saveIndexedDbState,
+  saveLocalStorageMirror,
   saveServerState,
   syncSkinWithBanners,
   upsertCharacterProfile,
@@ -275,7 +281,7 @@ function setLastCloudSyncedAt(workspaceId: string, ts: number): void {
 
 export default function App() {
   const [data, setData] = useState<PersistedData>(
-    () => loadLocalStorageSync() || createDefaultData()
+    () => loadLocalStorageSync() || getBundledStaticSnapshot()
   );
   const dataRef = useRef<PersistedData>(data);
   dataRef.current = data;
@@ -414,29 +420,45 @@ export default function App() {
         ]);
         if (cancelled || hasMutatedRef.current) return;
 
+        const staticSnapshot = serverData ? null : await fetchStaticSnapshot();
+        if (cancelled || hasMutatedRef.current) return;
+
         const lsData = loadLocalStorageSync();
-        const serverTs = serverData?.updatedAt ?? -1;
-        const idbTs = idbData?.updatedAt ?? -1;
-        const lsTs = lsData?.updatedAt ?? -1;
+        const appliedSnapshotTs =
+          typeof window !== 'undefined'
+            ? Number(window.localStorage.getItem(APPLIED_SNAPSHOT_TS_KEY) || '0') || 0
+            : 0;
+        const resolved = resolveHydratedStartupState({
+          serverData,
+          idbData,
+          lsData,
+          staticSnapshot,
+          appliedSnapshotTs,
+          lastCloudSyncedAt: getLastCloudSyncedAt(workspaceId),
+        });
 
-        let best: PersistedData | null = null;
-        if (serverData && serverTs >= idbTs && serverTs >= lsTs) {
-          best = serverData;
-        } else if (idbData && idbTs >= lsTs) {
-          best = idbData;
-        } else if (lsData) {
-          best = lsData;
+        if (!resolved.data) return;
+        dataRef.current = resolved.data;
+        setData(resolved.data);
+
+        if (resolved.appliedSnapshotTsToRecord !== null && typeof window !== 'undefined') {
+          try {
+            window.localStorage.setItem(
+              APPLIED_SNAPSHOT_TS_KEY,
+              String(resolved.appliedSnapshotTsToRecord)
+            );
+          } catch {
+            // ignore storage errors
+          }
         }
-
-        if (!best) return;
-        dataRef.current = best;
-        setData(best);
-
-        if (!serverData || (best.updatedAt ?? 0) > serverTs) {
-          void saveServerState(best);
+        if (resolved.shouldSaveLs) {
+          saveLocalStorageMirror(resolved.data);
         }
-        if (!idbData || (best.updatedAt ?? 0) > idbTs) {
-          void saveIndexedDbState(best);
+        if (resolved.shouldSaveServer) {
+          void saveServerState(resolved.data);
+        }
+        if (resolved.shouldSaveIdb) {
+          void saveIndexedDbState(resolved.data);
         }
       } finally {
         if (!cancelled) {
@@ -561,6 +583,7 @@ export default function App() {
         setWorkspaceMeta(probe.meta);
         setCloudStatus('ready');
         setCloudErrorMessage(null);
+        let latestCloudMetaUpdatedAtMs = probe.meta.updatedAtMs ?? 0;
 
         const canModerate = ownerOrBootAdmin || probe.meta.ownerUid === user.uid;
 
@@ -610,6 +633,9 @@ export default function App() {
             setCloudErrorMessage(null);
             if (partial.meta) {
               setWorkspaceMeta(partial.meta);
+              if (typeof partial.meta.updatedAtMs === 'number') {
+                latestCloudMetaUpdatedAtMs = partial.meta.updatedAtMs;
+              }
             }
 
             const hasCollectionPayload =
@@ -699,7 +725,9 @@ export default function App() {
               }));
             }
 
-            const useAuthoritative = hasCloudMigrated();
+            const useAuthoritative =
+              hasCloudMigrated() &&
+              latestCloudMetaUpdatedAtMs > BUNDLED_SNAPSHOT_UPDATED_AT;
             if (
               receivedCollections.has('skins') &&
               receivedCollections.has('characters') &&
@@ -707,7 +735,8 @@ export default function App() {
               receivedCollections.has('combos') &&
               receivedCollections.has('banners') &&
               receivedCollections.has('newsSlides') &&
-              typeof window !== 'undefined'
+              typeof window !== 'undefined' &&
+              latestCloudMetaUpdatedAtMs > BUNDLED_SNAPSHOT_UPDATED_AT
             ) {
               window.localStorage.setItem(migratedKey, '1');
             }

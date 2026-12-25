@@ -2,9 +2,9 @@ import React from 'react';
 
 export function readFileAsOptimizedDataUrl(
   file: File,
-  maxSide = 960,
-  quality = 0.85,
-  outputMime: 'image/jpeg' | 'image/webp' = 'image/jpeg'
+  maxSide = 880,
+  quality = 0.8,
+  outputMime: 'image/jpeg' | 'image/webp' = 'image/webp'
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -14,7 +14,7 @@ export function readFileAsOptimizedDataUrl(
       const img = new Image();
       img.onload = () => {
         const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-        const sizeLimit = maxSide > 1000 ? 550_000 : 220_000;
+        const sizeLimit = maxSide > 1000 ? 220_000 : 120_000;
         const shouldReencode = scale < 1 || raw.length > sizeLimit;
         if (!shouldReencode) {
           resolve(raw);
@@ -47,9 +47,9 @@ export function readFileAsOptimizedDataUrl(
 
 export async function extractImageFromDrop(
   dt: DataTransfer,
-  maxSide = 960,
-  quality = 0.85,
-  outputMime: 'image/jpeg' | 'image/webp' = 'image/jpeg'
+  maxSide = 880,
+  quality = 0.8,
+  outputMime: 'image/jpeg' | 'image/webp' = 'image/webp'
 ): Promise<string | null> {
   if (dt.files && dt.files.length > 0) {
     const imgFile = Array.from(dt.files).find((f) => f.type.startsWith('image/'));
@@ -72,9 +72,9 @@ export async function extractImageFromDrop(
 export async function extractImageFromClipboard(
   e: React.ClipboardEvent,
   allowTextUrl = false,
-  maxSide = 960,
-  quality = 0.85,
-  outputMime: 'image/jpeg' | 'image/webp' = 'image/jpeg'
+  maxSide = 880,
+  quality = 0.8,
+  outputMime: 'image/jpeg' | 'image/webp' = 'image/webp'
 ): Promise<string | null> {
   const dt = e.clipboardData;
   if (!dt) return null;

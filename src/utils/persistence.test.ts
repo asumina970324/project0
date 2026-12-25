@@ -205,3 +205,107 @@ test('sanitizePersistedData injects Lonny & Manday on legacy saves and preserves
   assert.equal(preserved.duoPartners?.[1].elementKey, 'water');
   assert.equal(preserved.duoPartners?.[1].avatarUrl, 'https://example.com/manday.png');
 });
+
+import { resolveHydratedStartupState } from './persistence';
+
+test('resolveHydratedStartupState hydrates static snapshot on static host and preserves visitor gacha wallet', () => {
+  const defaults = createDefaultData();
+  const staticSnap = {
+    ...defaults,
+    skins: [
+      ...defaults.skins,
+      { ...defaults.skins[0], id: 'skin-new-from-snapshot', name: 'Snapshot Exclusive' },
+    ],
+    updatedAt: 2000,
+  };
+
+  // Fresh browser on Vercel (no serverData, no idb, no ls)
+  const fresh = resolveHydratedStartupState({
+    serverData: null,
+    idbData: null,
+    lsData: null,
+    staticSnapshot: staticSnap,
+    appliedSnapshotTs: 0,
+    lastCloudSyncedAt: 0,
+  });
+  assert.ok(fresh.data?.skins.some((s) => s.id === 'skin-new-from-snapshot'));
+  assert.equal(fresh.appliedSnapshotTsToRecord, 2000);
+  assert.equal(fresh.shouldSaveIdb, true);
+  assert.equal(fresh.shouldSaveLs, true);
+  assert.equal(fresh.shouldSaveServer, false);
+
+  // Existing visitor browser with personal gacha rolls & old seed catalog
+  const visitorOld = {
+    ...defaults,
+    gachaState: {
+      ...defaults.gachaState,
+      totalRolls: 42,
+      ownedSkinIds: [defaults.skins[0].id],
+    },
+    updatedAt: 1500,
+  };
+  const upgraded = resolveHydratedStartupState({
+    serverData: null,
+    idbData: visitorOld,
+    lsData: null,
+    staticSnapshot: staticSnap,
+    appliedSnapshotTs: 0,
+    lastCloudSyncedAt: 0,
+  });
+  assert.ok(upgraded.data?.skins.some((s) => s.id === 'skin-new-from-snapshot'));
+  assert.equal(upgraded.data?.gachaState.totalRolls, 42);
+  assert.equal(upgraded.appliedSnapshotTsToRecord, 2000);
+
+  // Newer cloud sync already happened -> must NOT overwrite with older static snapshot
+  const cloudNewer = resolveHydratedStartupState({
+    serverData: null,
+    idbData: visitorOld,
+    lsData: null,
+    staticSnapshot: staticSnap,
+    appliedSnapshotTs: 0,
+    lastCloudSyncedAt: 5000,
+  });
+  assert.equal(cloudNewer.data?.skins.some((s) => s.id === 'skin-new-from-snapshot'), false);
+  assert.equal(cloudNewer.appliedSnapshotTsToRecord, null);
+
+  // Unsaved local Admin edits present -> must NOT overwrite
+  const dirtyLocal = { ...visitorOld, dirtyLocalKeys: ['skin:custom'] };
+  const preservedDirty = resolveHydratedStartupState({
+    serverData: null,
+    idbData: dirtyLocal,
+    lsData: null,
+    staticSnapshot: staticSnap,
+    appliedSnapshotTs: 0,
+    lastCloudSyncedAt: 0,
+  });
+  assert.equal(preservedDirty.data?.dirtyLocalKeys?.[0], 'skin:custom');
+  assert.equal(preservedDirty.appliedSnapshotTsToRecord, null);
+
+  // Dev server present -> serverData wins over static snapshot
+  const devData = { ...defaults, updatedAt: 1000 };
+  const devRes = resolveHydratedStartupState({
+    serverData: devData,
+    idbData: null,
+    lsData: null,
+    staticSnapshot: staticSnap,
+    appliedSnapshotTs: 0,
+    lastCloudSyncedAt: 0,
+  });
+  assert.equal(devRes.data?.skins.some((s) => s.id === 'skin-new-from-snapshot'), false);
+});
+
+import { getBundledStaticSnapshot } from './persistence';
+
+test('getBundledStaticSnapshot contains full latest catalog with static media URLs only', () => {
+  const bundled = getBundledStaticSnapshot();
+  assert.equal(bundled.skins.length, 68);
+  assert.equal(bundled.characters.length, 88);
+  assert.equal(bundled.weapons.length, 24);
+  assert.equal(bundled.plotArcs?.length, 3);
+  assert.equal(bundled.plotNodes?.length, 72);
+  const gris = bundled.characters.find((c) => c.name.toLowerCase() === 'gris');
+  assert.ok(gris?.kit);
+  assert.equal(JSON.stringify(bundled).includes('data:image/'), false);
+});
+
+

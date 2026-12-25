@@ -7,6 +7,7 @@ import {
   INITIAL_WALLET,
   INITIAL_WEAPONS,
 } from '../data/seedData';
+import liveSnapshotRaw from '../data/liveSnapshot.json';
 import {
   CharacterProfile,
   GachaBanner,
@@ -444,7 +445,7 @@ export function loadLocalStorageSync(): PersistedData | null {
   }
 }
 
-function saveLocalStorageMirror(data: PersistedData): boolean {
+export function saveLocalStorageMirror(data: PersistedData): boolean {
   if (typeof window === 'undefined') return false;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -611,6 +612,121 @@ export async function fetchServerState(): Promise<PersistedData | null> {
   } catch {
     return null;
   }
+}
+
+export const APPLIED_SNAPSHOT_TS_KEY = 'aurelle_applied_snapshot_ts';
+
+let cachedBundledSnapshot: PersistedData | null = null;
+
+export function getBundledStaticSnapshot(): PersistedData {
+  if (!cachedBundledSnapshot) {
+    cachedBundledSnapshot = sanitizePersistedData(liveSnapshotRaw);
+  }
+  return cachedBundledSnapshot;
+}
+
+export const BUNDLED_SNAPSHOT_UPDATED_AT =
+  getBundledStaticSnapshot().updatedAt ?? 0;
+
+export async function fetchStaticSnapshot(): Promise<PersistedData | null> {
+  try {
+    const res = await fetch('/atelier-snapshot.json', { cache: 'no-store' });
+    const resType = res.headers.get('content-type') || '';
+    if (res.ok && resType.includes('application/json')) {
+      const raw = (await res.json()) as { data?: unknown } | unknown;
+      const payload =
+        raw && typeof raw === 'object' && 'data' in raw && (raw as { data?: unknown }).data
+          ? (raw as { data: unknown }).data
+          : raw;
+      return sanitizePersistedData(payload);
+    }
+  } catch {
+    // Fall back to bundled snapshot below
+  }
+  return getBundledStaticSnapshot();
+}
+
+export interface HydratedStartupParams {
+  serverData: PersistedData | null;
+  idbData: PersistedData | null;
+  lsData: PersistedData | null;
+  staticSnapshot: PersistedData | null;
+  appliedSnapshotTs: number;
+  lastCloudSyncedAt: number;
+}
+
+export interface HydratedStartupResult {
+  data: PersistedData | null;
+  shouldSaveServer: boolean;
+  shouldSaveIdb: boolean;
+  shouldSaveLs: boolean;
+  appliedSnapshotTsToRecord: number | null;
+}
+
+export function resolveHydratedStartupState({
+  serverData,
+  idbData,
+  lsData,
+  staticSnapshot,
+  appliedSnapshotTs,
+  lastCloudSyncedAt,
+}: HydratedStartupParams): HydratedStartupResult {
+  const serverTs = serverData?.updatedAt ?? -1;
+  const idbTs = idbData?.updatedAt ?? -1;
+  const lsTs = lsData?.updatedAt ?? -1;
+
+  let localBest: PersistedData | null = null;
+  if (serverData && serverTs >= idbTs && serverTs >= lsTs) {
+    localBest = serverData;
+  } else if (idbData && idbTs >= lsTs) {
+    localBest = idbData;
+  } else if (lsData) {
+    localBest = lsData;
+  }
+
+  if (!serverData && staticSnapshot) {
+    const snapshotTs = staticSnapshot.updatedAt ?? 0;
+    const hasUnsavedLocal = (localBest?.dirtyLocalKeys?.length ?? 0) > 0;
+    const cloudIsNewerThanSnapshot = lastCloudSyncedAt > snapshotTs;
+    const alreadyAppliedSnapshot = appliedSnapshotTs >= snapshotTs;
+
+    if (
+      !localBest ||
+      (!hasUnsavedLocal && !cloudIsNewerThanSnapshot && !alreadyAppliedSnapshot)
+    ) {
+      const merged: PersistedData = localBest
+        ? {
+            ...staticSnapshot,
+            gachaState: localBest.gachaState,
+          }
+        : staticSnapshot;
+      return {
+        data: merged,
+        shouldSaveServer: false,
+        shouldSaveIdb: true,
+        shouldSaveLs: true,
+        appliedSnapshotTsToRecord: snapshotTs,
+      };
+    }
+  }
+
+  if (!localBest) {
+    return {
+      data: null,
+      shouldSaveServer: false,
+      shouldSaveIdb: false,
+      shouldSaveLs: false,
+      appliedSnapshotTsToRecord: null,
+    };
+  }
+
+  return {
+    data: localBest,
+    shouldSaveServer: !serverData || (localBest.updatedAt ?? 0) > serverTs,
+    shouldSaveIdb: !idbData || (localBest.updatedAt ?? 0) > idbTs,
+    shouldSaveLs: false,
+    appliedSnapshotTsToRecord: null,
+  };
 }
 
 async function uploadServerStateOnce(data: PersistedData): Promise<boolean> {
