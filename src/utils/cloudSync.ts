@@ -459,20 +459,41 @@ export interface WorkspaceCollectionsResult extends Partial<CloudSnapshotPayload
 
 function mapSkinDoc(d: { id: string; data: () => Record<string, unknown> }): Skin {
   const raw = d.data();
+  const id = String(raw.id || d.id);
+  const name = String(raw.name || 'Trang phục');
+  const isCrystal =
+    raw.tier === 'crystal' ||
+    raw.tier === 'CRYSTAL' ||
+    raw.specialTag === 'crystal' ||
+    raw.priceCurrency === 'crystal_gem' ||
+    raw.bannerId === 'banner-crystal-permanent' ||
+    id === 'skin-crystal-moonlit-reverie' ||
+    /^\s*crystal\s*:/i.test(name);
+  const resolvedTier: Skin['tier'] =
+    raw.tier === 'crystal' ||
+    raw.tier === 'CRYSTAL' ||
+    (isCrystal && raw.tier !== 4)
+      ? 'crystal'
+      : raw.tier === 4
+        ? 4
+        : 5;
   const sk: Skin = {
-    id: String(raw.id || d.id),
-    name: String(raw.name || 'Trang phục'),
+    id,
+    name,
     character: String(raw.character || 'Nhân vật'),
     theme: String(raw.theme || 'Bộ sưu tập'),
-    tier: raw.tier === 4 ? 4 : 5,
-    acquisitionType:
-      raw.acquisitionType === 'normal' ||
-      raw.acquisitionType === 'special' ||
-      raw.acquisitionType === 'free'
+    tier: resolvedTier,
+    acquisitionType: isCrystal
+      ? 'gacha'
+      : raw.acquisitionType === 'normal' ||
+          raw.acquisitionType === 'special' ||
+          raw.acquisitionType === 'free'
         ? raw.acquisitionType
         : 'gacha',
-    priceAmount: Math.max(0, Number(raw.priceAmount) || 0),
-    priceCurrency: (raw.priceCurrency || 'gacha_points') as Skin['priceCurrency'],
+    priceAmount: Math.max(0, Number(raw.priceAmount) || (isCrystal ? 1 : 0)),
+    priceCurrency: isCrystal
+      ? 'crystal_gem'
+      : ((raw.priceCurrency || 'gacha_points') as Skin['priceCurrency']),
     imageUrl: String(raw.imageUrl || ''),
     tagline: String(raw.tagline || ''),
     description: String(raw.description || ''),
@@ -482,8 +503,17 @@ function mapSkinDoc(d: { id: string; data: () => Record<string, unknown> }): Ski
   if (typeof raw.discountEndLabel === 'string' && raw.discountEndLabel) {
     sk.discountEndLabel = raw.discountEndLabel;
   }
-  if (typeof raw.gachaPointCost === 'number') sk.gachaPointCost = raw.gachaPointCost;
-  if (typeof raw.bannerId === 'string' && raw.bannerId) sk.bannerId = raw.bannerId;
+  if (isCrystal) {
+    sk.specialTag = 'crystal';
+    sk.bannerId = 'banner-crystal-permanent';
+    sk.crystalGemCost =
+      typeof raw.crystalGemCost === 'number' && raw.crystalGemCost > 0
+        ? Math.round(raw.crystalGemCost)
+        : 1;
+  } else {
+    if (typeof raw.gachaPointCost === 'number') sk.gachaPointCost = raw.gachaPointCost;
+    if (typeof raw.bannerId === 'string' && raw.bannerId) sk.bannerId = raw.bannerId;
+  }
   if (typeof raw.splashUrl === 'string' && raw.splashUrl) sk.splashUrl = raw.splashUrl;
   if (typeof raw.effectSummary === 'string' && raw.effectSummary) {
     sk.effectSummary = raw.effectSummary;

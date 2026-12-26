@@ -2102,6 +2102,25 @@ export default function App() {
     showToast('ok', 'Đã cập nhật 4 Skin 4★ trong Pool Crystal!');
   };
 
+  const handleUpdateCrystalChestCharacters = (names: string[]) => {
+    const cleanNames = names.map((n) => n.trim()).filter(Boolean).slice(0, 4);
+    if (cleanNames.length !== 4) {
+      showToast('err', 'Vui lòng chọn đúng 4 nhân vật cho Rương Tự Chọn.');
+      return;
+    }
+    commitData(
+      (prev) => ({
+        ...prev,
+        gachaState: {
+          ...prev.gachaState,
+          crystalChestCharacters: cleanNames,
+        },
+      }),
+      true
+    );
+    showToast('ok', 'Đã cập nhật 4 Nhân Vật trong Rương Tự Chọn Crystal!');
+  };
+
   const handleConvertCurrency = (
     recipeId: ExchangeRecipeId,
     times: number,
@@ -3801,13 +3820,13 @@ export default function App() {
               crystalChestCount={data.gachaState.crystalChestCount ?? 0}
               crystalChestPicks={data.gachaState.crystalChestPicks ?? {}}
               crystalPoolSkinIds={data.gachaState.crystalPoolSkinIds ?? []}
+              crystalChestCharacters={data.gachaState.crystalChestCharacters}
               crystalMaterials={data.gachaState.crystalMaterials ?? {}}
               onCrystalRoll={handleCrystalRoll}
               onOpenCrystalChest={handleOpenCrystalChest}
               onRedeemCrystalSkin={handleRedeemCrystalSkin}
               onRedeemGemWithShards={handleRedeemGemWithShards}
               onRedeemSkinWithShards={handleRedeemSkinWithShards}
-              onUpdateCrystalPool={handleUpdateCrystalPool}
               onSelectSkin={(s) => setSelectedSkin(s)}
             />
           )}
@@ -3865,6 +3884,10 @@ export default function App() {
               onConsumeExternalEditChar={() => setAdminEditCharName(null)}
               externalEditWeaponId={adminEditWeaponId}
               onConsumeExternalEditWeapon={() => setAdminEditWeaponId(null)}
+              crystalPoolSkinIds={data.gachaState.crystalPoolSkinIds ?? []}
+              crystalChestCharacters={data.gachaState.crystalChestCharacters}
+              onUpdateCrystalPool={handleUpdateCrystalPool}
+              onUpdateCrystalChestCharacters={handleUpdateCrystalChestCharacters}
             />
           )}
         </main>

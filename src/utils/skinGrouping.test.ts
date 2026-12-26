@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDefaultData } from './persistence';
 import {
+  collectMajorVersionGroups,
   collectSortedVersions,
   compareVersionLabelsDesc,
   groupSkinsByMode,
+  matchesVersionFilter,
   normalizeVersionLabel,
   UNSPECIFIED_VERSION_LABEL,
 } from './skinGrouping';
@@ -51,4 +53,25 @@ test('collectSortedVersions and groupSkinsByMode divide skins by versionAdded', 
   assert.equal(grouped[2].groupTitle, 'Ver 2.4');
   assert.equal(grouped[3].groupTitle, 'Ver 2.3');
   assert.equal(grouped[4].groupTitle, UNSPECIFIED_VERSION_LABEL);
+});
+
+test('collectMajorVersionGroups and matchesVersionFilter group skin versions into 1.x/2.x buckets', () => {
+  const sample = [
+    { versionAdded: 'Ver 1.0' },
+    { versionAdded: 'Ver 1.4' },
+    { versionAdded: 'Ver 1.7' },
+    { versionAdded: 'Ver 2.3' },
+    { versionAdded: 'Ver 2.6' },
+    { versionAdded: '' },
+  ];
+  const groups = collectMajorVersionGroups(sample);
+  assert.deepEqual(groups, [
+    { major: '1.x', versions: ['1.0', '1.4', '1.7'], count: 3 },
+    { major: '2.x', versions: ['2.3', '2.6'], count: 2 },
+  ]);
+  assert.equal(matchesVersionFilter('Ver 1.4', '1.x', 'all'), true);
+  assert.equal(matchesVersionFilter('Ver 1.4', '1.x', '1.4'), true);
+  assert.equal(matchesVersionFilter('Ver 1.4', '1.x', '1.7'), false);
+  assert.equal(matchesVersionFilter('Ver 2.3', '1.x', 'all'), false);
+  assert.equal(matchesVersionFilter('', '1.x', 'all'), false);
 });

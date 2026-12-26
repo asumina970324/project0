@@ -26,6 +26,7 @@ import {
   sanitizeCharacterKit,
   sanitizeRecommendedWeaponIds,
 } from './characterKit';
+import { resolveCrystalChestCharacters } from './elementKitTheme';
 import {
   createDefaultLonnyMandayProfile,
   LONNY_MANDAY_CHARACTER_NAME,
@@ -39,6 +40,7 @@ import {
   sanitizePlotArcs,
   sanitizePlotNodes,
 } from './plotAtlas';
+import { isLegacyOrCrystalSkin } from './skinTier';
 import { sanitizeWeaponProfile } from './weaponMeta';
 
 export const STORAGE_KEY = 'aurelle_skin_gacha_v2';
@@ -83,6 +85,7 @@ export function createDefaultData(): PersistedData {
       crystalChestCount: 0,
       crystalChestPicks: {},
       crystalPoolSkinIds: [...DEFAULT_CRYSTAL_FOUR_STAR_SKIN_IDS],
+      crystalChestCharacters: [...CRYSTAL_CHEST_CHARACTER_NAMES],
       crystalMaterials: {},
     },
     dirtyLocalKeys: [],
@@ -105,37 +108,56 @@ export function sanitizePersistedData(raw: unknown): PersistedData {
 
   const migratedSkins = (parsed.skins.length > 0 ? parsed.skins : defaults.skins).map(
     (sk) => {
+      const isCrystal = isLegacyOrCrystalSkin(sk);
       const normalizedTier =
-        sk.tier === 'crystal' ? ('crystal' as const) : sk.tier === 4 ? (4 as const) : (5 as const);
-      return sk.acquisitionType === 'gacha'
+        sk.tier === 'crystal' || (isCrystal && sk.tier !== 4)
+          ? ('crystal' as const)
+          : sk.tier === 4
+            ? (4 as const)
+            : (5 as const);
+      return isCrystal
         ? {
             ...sk,
             tier: normalizedTier,
-            bannerId:
-              !sk.bannerId || sk.bannerId === 'banner-gala-normal'
-                ? primaryBannerId
-                : sk.bannerId,
-            gachaPointCost:
-              normalizedTier === 'crystal'
-                ? sk.gachaPointCost
-                : sk.gachaPointCost && sk.gachaPointCost > 0
+            acquisitionType: 'gacha' as const,
+            specialTag: 'crystal' as const,
+            bannerId: 'banner-crystal-permanent',
+            priceCurrency: 'crystal_gem' as const,
+            gachaPointCost: undefined,
+            crystalGemCost:
+              typeof sk.crystalGemCost === 'number' && sk.crystalGemCost > 0
+                ? Math.round(sk.crystalGemCost)
+                : 1,
+          }
+        : sk.acquisitionType === 'gacha'
+          ? {
+              ...sk,
+              tier: normalizedTier,
+              bannerId:
+                !sk.bannerId ||
+                sk.bannerId === 'banner-gala-normal' ||
+                sk.bannerId === 'banner-crystal-permanent'
+                  ? primaryBannerId
+                  : sk.bannerId,
+              gachaPointCost:
+                sk.gachaPointCost && sk.gachaPointCost > 0
                   ? sk.gachaPointCost
                   : normalizedTier === 5
                     ? 999
                     : 399,
-          }
-        : {
-            ...sk,
-            tier: normalizedTier,
-            bannerId: undefined,
-            gachaPointCost: undefined,
-          };
+            }
+          : {
+              ...sk,
+              tier: normalizedTier,
+              bannerId: undefined,
+              gachaPointCost: undefined,
+            };
     }
   );
 
   const gachaSkinIds = new Set(
     migratedSkins
-      .filter((s) => s.acquisitionType === 'gacha' && s.tier !== 'crystal' && s.specialTag !== 'crystal')
+      .filter((s) => s.acquisitionType === 'gacha' && !isLegacyOrCrystalSkin(s))
       .map((s) => s.id)
   );
   const sanitizedBanners = resolvedBanners.map((b) => ({
@@ -159,7 +181,7 @@ export function sanitizePersistedData(raw: unknown): PersistedData {
   const sanitizedPlotNodes = sanitizePlotNodes(parsed.plotNodes, sanitizedPlotArcs);
 
   const sanitizedSkins = migratedSkins.map((sk) => {
-    const isCrystal = sk.tier === 'crystal' || sk.specialTag === 'crystal';
+    const isCrystal = isLegacyOrCrystalSkin(sk);
     return {
       ...sk,
       tier: sk.tier === 'crystal' ? ('crystal' as const) : sk.tier === 4 ? (4 as const) : (5 as const),
@@ -172,14 +194,22 @@ export function sanitizePersistedData(raw: unknown): PersistedData {
     };
   });
 
+  const resolvedChestCharacters = resolveCrystalChestCharacters(
+    Array.isArray(parsed.gachaState.crystalChestCharacters)
+      ? parsed.gachaState.crystalChestCharacters.filter((c): c is string => typeof c === 'string')
+      : undefined,
+    CRYSTAL_CHEST_CHARACTER_NAMES
+  );
+  const allowedChestSet = new Set(resolvedChestCharacters.map((n) => n.toLowerCase()));
   const cleanChestPicks: Record<string, number> = {};
   const rawPicks = parsed.gachaState.crystalChestPicks;
   if (rawPicks && typeof rawPicks === 'object') {
     for (const [k, v] of Object.entries(rawPicks)) {
       if (
-        CRYSTAL_CHEST_CHARACTER_NAMES.includes(
+        (CRYSTAL_CHEST_CHARACTER_NAMES.includes(
           k as (typeof CRYSTAL_CHEST_CHARACTER_NAMES)[number]
-        ) &&
+        ) ||
+          allowedChestSet.has(k.toLowerCase())) &&
         typeof v === 'number' &&
         Number.isFinite(v) &&
         v >= 0
@@ -232,6 +262,7 @@ export function sanitizePersistedData(raw: unknown): PersistedData {
       ),
       crystalChestPicks: cleanChestPicks,
       crystalPoolSkinIds: Array.from(new Set(rawPoolIds)).slice(0, 4),
+      crystalChestCharacters: resolvedChestCharacters,
       crystalMaterials: cleanMaterials,
       wallet: {
         ...defaults.gachaState.wallet,
@@ -324,13 +355,17 @@ export function syncSkinWithBanners(
   banners: GachaBanner[],
   updatedSkin: Skin
 ): GachaBanner[] {
-  if (updatedSkin.acquisitionType !== 'gacha') {
+  const isCrystal = isLegacyOrCrystalSkin(updatedSkin);
+  if (updatedSkin.acquisitionType !== 'gacha' || isCrystal) {
     return banners.map((b) => ({
       ...b,
       featuredSkinIds: b.featuredSkinIds.filter((id) => id !== updatedSkin.id),
     }));
   }
-  const targetBannerId = updatedSkin.bannerId || banners[0]?.id;
+  const targetBannerId =
+    updatedSkin.bannerId && updatedSkin.bannerId !== 'banner-crystal-permanent'
+      ? updatedSkin.bannerId
+      : banners[0]?.id;
   if (!targetBannerId) return banners;
   return banners.map((b) => {
     if (b.id === targetBannerId) {

@@ -28,7 +28,6 @@ import {
   CRYSTAL_STONE_PURPLE_ICON,
   CURRENCY_META,
 } from '../data/seedData';
-import { formatSkinTierLabel } from '../utils/skinTier';
 import { CrystalBadge } from './CrystalBadge';
 import {
   CharacterBond,
@@ -98,6 +97,8 @@ import {
   sanitizeCharacterKit,
   sanitizeRecommendedWeaponIds,
 } from '../utils/characterKit';
+import { formatSkinTierLabel, isCrystalSkin } from '../utils/skinTier';
+import { AdminCrystalBannerConfig } from './AdminCrystalBannerConfig';
 import { AdminCharacterKitEditor } from './AdminCharacterKitEditor';
 import { ApprovalQueueSection } from './ApprovalQueueSection';
 import { CloudSyncStatus } from './CloudShareModal';
@@ -156,6 +157,10 @@ interface AdminPanelProps {
   onConsumeExternalEditChar?: () => void;
   externalEditWeaponId?: string | null;
   onConsumeExternalEditWeapon?: () => void;
+  crystalPoolSkinIds?: string[];
+  crystalChestCharacters?: string[];
+  onUpdateCrystalPool?: (skinIds: string[]) => void;
+  onUpdateCrystalChestCharacters?: (names: string[]) => void;
 }
 
 // Image drag-drop, clipboard paste, and Canvas compression helpers live in ../utils/imageInput
@@ -212,6 +217,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onConsumeExternalEditChar,
   externalEditWeaponId,
   onConsumeExternalEditWeapon,
+  crystalPoolSkinIds,
+  crystalChestCharacters,
+  onUpdateCrystalPool,
+  onUpdateCrystalChestCharacters,
 }) => {
   const [adminTab, setAdminTab] = useState<
     'characters' | 'skins' | 'weapons' | 'banners' | 'combos'
@@ -241,6 +250,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [versionAdded, setVersionAdded] = useState('Ver 2.4');
   const [specialTagCrystal, setSpecialTagCrystal] = useState(false);
   const [crystalGemCost, setCrystalGemCost] = useState('1');
+  const isCrystalForm = tier === 'crystal' || specialTagCrystal;
   const [imageUrl, setImageUrl] = useState('');
   const [isDraggingSkin, setIsDraggingSkin] = useState(false);
   const [formError, setFormError] = useState('');
@@ -535,7 +545,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setDescription(skin.description || '');
     setEffectSummary(skin.effectSummary || '');
     setVersionAdded(skin.versionAdded || 'Ver 2.4');
-    setSpecialTagCrystal(skin.specialTag === 'crystal');
+    setSpecialTagCrystal(skin.specialTag === 'crystal' || skin.tier === 'crystal');
     setCrystalGemCost(
       skin.crystalGemCost && skin.crystalGemCost > 0
         ? String(skin.crystalGemCost)
@@ -618,14 +628,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         : acqType === 'gacha'
           ? Math.max(1, Number.isFinite(rawNum) && rawNum > 0 ? rawNum : 999)
           : Math.max(0, Number.isFinite(rawNum) && priceAmount.trim() !== '' ? rawNum : 980);
-    const parsedGachaCost = acqType === 'gacha' ? parsedPrice : undefined;
-    const resolvedBannerId = acqType === 'gacha' ? bannerId : undefined;
+    const parsedGachaCost =
+      !isCrystalForm && acqType === 'gacha' ? parsedPrice : undefined;
+    const resolvedBannerId = isCrystalForm
+      ? 'banner-crystal-permanent'
+      : acqType === 'gacha'
+        ? bannerId
+        : undefined;
     const parsedOrig = originalPrice.trim() ? Number(originalPrice) : undefined;
     const cleanTheme = theme.trim() || 'Lễ Hội Ánh Sao';
-    const parsedGemCost = specialTagCrystal
+    const parsedGemCost = isCrystalForm
       ? Math.max(1, Math.round(Number(crystalGemCost) || 1))
       : undefined;
-    const resolvedCurrency: CurrencyKind = specialTagCrystal
+    const resolvedCurrency: CurrencyKind = isCrystalForm
       ? 'crystal_gem'
       : acqType === 'gacha'
         ? 'gacha_points'
@@ -633,7 +648,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           ? 'stone_star'
           : 'stone_normal';
     const defaultTypeLabel =
-      specialTagCrystal
+      isCrystalForm
         ? 'Skin Tag Crystal'
         : acqType === 'gacha'
           ? 'Skin Gacha'
@@ -654,16 +669,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         character: character.trim(),
         theme: cleanTheme,
         tier,
-        acquisitionType: acqType,
-        priceAmount: specialTagCrystal ? parsedGemCost ?? 1 : parsedPrice,
+        acquisitionType: isCrystalForm ? 'gacha' : acqType,
+        priceAmount: isCrystalForm ? parsedGemCost ?? 1 : parsedPrice,
         originalPrice:
-          acqType !== 'gacha' && parsedOrig && parsedOrig > parsedPrice
+          !isCrystalForm && acqType !== 'gacha' && parsedOrig && parsedOrig > parsedPrice
             ? parsedOrig
             : undefined,
         priceCurrency: resolvedCurrency,
         gachaPointCost: parsedGachaCost,
         bannerId: resolvedBannerId,
-        specialTag: specialTagCrystal ? 'crystal' : undefined,
+        specialTag: isCrystalForm ? 'crystal' : undefined,
         crystalGemCost: parsedGemCost,
         imageUrl: imageUrl.trim(),
         tagline:
@@ -692,16 +707,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       character: character.trim(),
       theme: cleanTheme,
       tier,
-      acquisitionType: acqType,
-      priceAmount: specialTagCrystal ? parsedGemCost ?? 1 : parsedPrice,
+      acquisitionType: isCrystalForm ? 'gacha' : acqType,
+      priceAmount: isCrystalForm ? parsedGemCost ?? 1 : parsedPrice,
       originalPrice:
-        acqType !== 'gacha' && parsedOrig && parsedOrig > parsedPrice
+        !isCrystalForm && acqType !== 'gacha' && parsedOrig && parsedOrig > parsedPrice
           ? parsedOrig
           : undefined,
       priceCurrency: resolvedCurrency,
       gachaPointCost: parsedGachaCost,
       bannerId: resolvedBannerId,
-      specialTag: specialTagCrystal ? 'crystal' : undefined,
+      specialTag: isCrystalForm ? 'crystal' : undefined,
       crystalGemCost: parsedGemCost,
       imageUrl: imageUrl.trim(),
       tagline:
@@ -2151,9 +2166,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <select
                 id="admin-skin-tier"
                 value={tier}
-                onChange={(e) =>
-                  setTier(e.target.value === 'crystal' ? 'crystal' : (Number(e.target.value) as 4 | 5))
-                }
+                onChange={(e) => {
+                  const nextTier =
+                    e.target.value === 'crystal'
+                      ? 'crystal'
+                      : (Number(e.target.value) as 4 | 5);
+                  setTier(nextTier);
+                  if (nextTier === 'crystal') {
+                    setSpecialTagCrystal(true);
+                    setAcqType('gacha');
+                    setPriceCurrency('crystal_gem');
+                    setBannerId('banner-crystal-permanent');
+                  }
+                }}
                 className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-slate-900 focus:outline-none"
               >
                 <option value="crystal">Crystal (Đặc Biệt)</option>
@@ -2168,17 +2193,35 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </label>
               <select
                 id="admin-skin-type"
-                value={acqType}
+                value={isCrystalForm ? 'gacha' : acqType}
+                disabled={isCrystalForm}
                 onChange={(e) => handleTypeChange(e.target.value as SkinAcquisitionType)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-slate-900 focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-slate-900 focus:outline-none disabled:bg-indigo-50/70 disabled:text-indigo-900"
               >
-                <option value="gacha">Skin Gacha (Đổi Điểm)</option>
+                <option value="gacha">
+                  {isCrystalForm ? 'Banner Crystal (Đổi Đá Quý)' : 'Skin Gacha (Đổi Điểm)'}
+                </option>
                 <option value="normal">Skin Thường (Mua Đá Thường)</option>
                 <option value="special">Skin Đặc Biệt (Mua Đá Đặc Biệt)</option>
                 <option value="free">Skin Miễn Phí (Free)</option>
               </select>
             </div>
 
+            {isCrystalForm ? (
+              <div>
+                <label htmlFor="admin-skin-crystal-cost-main" className="block text-xs font-semibold text-indigo-900 mb-1">
+                  Giá Đá Quý Crystal
+                </label>
+                <input
+                  id="admin-skin-crystal-cost-main"
+                  type="number"
+                  min={1}
+                  value={crystalGemCost}
+                  onChange={(e) => setCrystalGemCost(e.target.value)}
+                  className="w-full rounded-lg border border-indigo-300 bg-white px-3.5 py-2 text-sm font-mono font-bold text-indigo-950 focus:border-indigo-600 focus:outline-none"
+                />
+              </div>
+            ) : (
             <div>
               <div className="flex items-center justify-between gap-2 mb-1">
                 <label htmlFor="admin-skin-price" className="block text-xs font-semibold text-slate-700">
@@ -2220,8 +2263,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 className="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-mono focus:border-slate-900 focus:outline-none disabled:bg-emerald-50/70 disabled:text-emerald-800"
               />
             </div>
+            )}
 
-            {acqType === 'gacha' ? (
+            {isCrystalForm ? (
+              <div>
+                <span className="block text-xs font-semibold text-indigo-900 mb-1">
+                  Thuộc Banner
+                </span>
+                <div
+                  data-testid="admin-skin-crystal-banner-lock"
+                  className="w-full rounded-lg border border-indigo-200 bg-indigo-50/80 px-3.5 py-2 text-sm font-semibold text-indigo-950"
+                >
+                  Banner Crystal (Vĩnh Viễn)
+                </div>
+              </div>
+            ) : acqType === 'gacha' ? (
               <div>
                 <label htmlFor="admin-skin-banner" className="block text-xs font-semibold text-slate-700 mb-1">
                   Thuộc Banner
@@ -2261,41 +2317,33 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <input
                     type="checkbox"
                     data-testid="admin-skin-crystal-tag-toggle"
-                    checked={specialTagCrystal}
+                    checked={isCrystalForm}
                     onChange={(e) => {
                       const next = e.target.checked;
                       setSpecialTagCrystal(next);
                       if (next) {
                         setAcqType('gacha');
                         setPriceCurrency('crystal_gem');
+                        setBannerId('banner-crystal-permanent');
+                      } else {
+                        if (tier === 'crystal') setTier(5);
+                        setPriceCurrency('gacha_points');
+                        setBannerId(banners[0]?.id || 'banner-heartful-limit');
                       }
                     }}
                     className="w-4 h-4 rounded border-indigo-300 accent-indigo-600"
                   />
                   <span className="text-xs font-bold text-slate-900">
-                    Gắn Tag Skin Crystal
+                    Gắn Tag Skin Crystal (tách riêng khỏi Banner Gacha cũ)
                   </span>
                 </label>
                 <CrystalBadge size="xs" surface="light" />
               </div>
 
-              {specialTagCrystal && (
-                <div className="flex items-center gap-2">
-                  <label
-                    htmlFor="admin-skin-crystal-cost"
-                    className="text-xs font-semibold text-indigo-950 whitespace-nowrap"
-                  >
-                    Số Đá Quý Crystal để đổi:
-                  </label>
-                  <input
-                    id="admin-skin-crystal-cost"
-                    type="number"
-                    min={1}
-                    value={crystalGemCost}
-                    onChange={(e) => setCrystalGemCost(e.target.value)}
-                    className="w-20 rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-xs font-mono font-bold text-slate-900 focus:border-indigo-600 focus:outline-none"
-                  />
-                </div>
+              {isCrystalForm && (
+                <span className="text-xs font-semibold text-indigo-900">
+                  Hiển thị & đổi tại Banner Crystal (không gắn vào banner gacha cũ)
+                </span>
               )}
             </div>
           </div>
@@ -5606,7 +5654,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         )}
       </section>
 
-      {/* Skin Banner Editor (Quản lý nhiều Banner Gacha & Danh Sách Đổi Huy Hiệu) */}
+      {/* Crystal Banner Permanent Config + Legacy Skin Banner Editor */}
+      {adminTab === 'banners' && (
+        <AdminCrystalBannerConfig
+          skins={skins}
+          characters={characters}
+          crystalPoolSkinIds={crystalPoolSkinIds}
+          crystalChestCharacters={crystalChestCharacters}
+          onUpdateCrystalPool={onUpdateCrystalPool}
+          onUpdateCrystalChestCharacters={onUpdateCrystalChestCharacters}
+        />
+      )}
+
       <section
         data-testid="admin-banner-section"
         className={`${
@@ -5831,7 +5890,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 Chọn Skin Gacha góp mặt & đổi điểm trong Banner này ({bannerDraft.featuredSkinIds.length} đã chọn)
               </p>
               {(() => {
-                const gachaOnlySkins = skins.filter((sk) => sk.acquisitionType === 'gacha');
+                const gachaOnlySkins = skins.filter(
+                  (sk) => sk.acquisitionType === 'gacha' && !isCrystalSkin(sk)
+                );
                 if (gachaOnlySkins.length === 0) {
                   return (
                     <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">

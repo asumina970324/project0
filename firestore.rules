@@ -467,7 +467,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'wallet', 'ownedSkinIds', 'totalRolls', 'pity4', 'pity5',
           'claimedMilestones', 'boxPurchaseCounts', 'crystalPity', 'crystalTotalRolls',
-          'crystalChestCount', 'crystalChestPicks', 'crystalPoolSkinIds', 'crystalMaterials', 'updatedAt'
+          'crystalChestCount', 'crystalChestPicks', 'crystalPoolSkinIds', 'crystalChestCharacters', 'crystalMaterials', 'updatedAt'
         ])
         && isValidWallet(data.wallet)
         && isValidStringList(data.ownedSkinIds, 500)
@@ -481,6 +481,7 @@ service cloud.firestore {
         && isOptionalNumber(data, 'crystalChestCount', 0)
         && (!('crystalChestPicks' in data) || data.crystalChestPicks == null || (data.crystalChestPicks is map && data.crystalChestPicks.size() <= 20))
         && (!('crystalPoolSkinIds' in data) || data.crystalPoolSkinIds == null || isValidStringList(data.crystalPoolSkinIds, 12))
+        && (!('crystalChestCharacters' in data) || data.crystalChestCharacters == null || isValidStringList(data.crystalChestCharacters, 8))
         && (!('crystalMaterials' in data) || data.crystalMaterials == null || (data.crystalMaterials is map && data.crystalMaterials.size() <= 20))
         && data.updatedAt is timestamp;
     }
@@ -974,7 +975,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'wallet', 'ownedSkinIds', 'totalRolls', 'pity4', 'pity5',
           'claimedMilestones', 'boxPurchaseCounts', 'crystalPity', 'crystalTotalRolls',
-          'crystalChestCount', 'crystalChestPicks', 'crystalPoolSkinIds', 'crystalMaterials', 'updatedAt'
+          'crystalChestCount', 'crystalChestPicks', 'crystalPoolSkinIds', 'crystalChestCharacters', 'crystalMaterials', 'updatedAt'
         ]);
 
       allow delete: if isVerifiedSignedIn()

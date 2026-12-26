@@ -21,7 +21,7 @@ interface GachaRevealModalProps {
   onClose: () => void;
 }
 
-type RevealPhase = 'ticket' | 'flight' | 'skin_spotlight' | 'revealed';
+type RevealPhase = 'ticket' | 'flight' | 'crystal_meteor' | 'skin_spotlight' | 'revealed';
 
 const RARITY_STYLES = {
   3: {
@@ -191,7 +191,7 @@ export const GachaRevealModal: React.FC<GachaRevealModalProps> = ({
   // Reset stage progression whenever a new summary starts
   useEffect(() => {
     if (!summary) return;
-    setPhase('ticket');
+    setPhase(summary.isCrystalMode ? 'crystal_meteor' : 'ticket');
     setStubTorn(false);
     setFlashBurst(false);
     setSkinSpotIdx(0);
@@ -236,9 +236,31 @@ export const GachaRevealModal: React.FC<GachaRevealModalProps> = ({
     };
   }, [summary, phase, skinPulls.length]);
 
+  // Stage 1B ('crystal_meteor') wordless diagonal shooting-star color-shift animation
+  useEffect(() => {
+    if (!summary || phase !== 'crystal_meteor') return;
+    playClockStrike(summary.highestRarity, summary.hasSkinDrop);
+    const nextTimer = window.setTimeout(() => {
+      if (skinPulls.length > 0) {
+        setPhase('skin_spotlight');
+        playSkinJackpotReveal();
+      } else {
+        setPhase('revealed');
+        playTierReveal(summary.highestRarity, false);
+      }
+    }, 2250);
+    return () => {
+      window.clearTimeout(nextTimer);
+    };
+  }, [summary, phase, skinPulls.length]);
+
   // Staggered card flip once inside 'revealed'
   useEffect(() => {
     if (!summary || phase !== 'revealed') return;
+    if (summary.pulls.length === 1 && revealedCount === 0) {
+      setRevealedCount(1);
+      return;
+    }
     if (revealedCount >= summary.pulls.length) return;
     const t = window.setTimeout(() => {
       setRevealedCount((prev) => prev + 1);
@@ -262,6 +284,268 @@ export const GachaRevealModal: React.FC<GachaRevealModalProps> = ({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize();
+
+    if (phase === 'crystal_meteor') {
+      const startTime = performance.now();
+      const durationMs = 2150;
+      const hasGem = (summary.crystalGemsEarned ?? 0) > 0;
+      const hasChest = (summary.characterChestsEarned ?? 0) > 0;
+      const targetTier: 3 | 4 | 5 =
+        hasGem || hasChest || summary.highestRarity === 5
+          ? 5
+          : summary.highestRarity === 4
+            ? 4
+            : 3;
+
+      const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+      const mixHex = (
+        c1: [number, number, number],
+        c2: [number, number, number],
+        t: number
+      ) =>
+        `rgb(${Math.round(lerp(c1[0], c2[0], t))}, ${Math.round(lerp(c1[1], c2[1], t))}, ${Math.round(lerp(c1[2], c2[2], t))})`;
+
+      const rgbSky: [number, number, number] = [56, 189, 248];
+      const rgbIce: [number, number, number] = [224, 242, 254];
+      const rgbViolet: [number, number, number] = [168, 85, 247];
+      const rgbMagenta: [number, number, number] = [232, 121, 249];
+      const rgbGold: [number, number, number] = [253, 224, 71];
+      const rgbCyan: [number, number, number] = [103, 232, 249];
+
+      // Ambient twinkling night stars
+      const bgStars = Array.from({ length: 68 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        r: 0.7 + Math.random() * 1.8,
+        twinkleOffset: Math.random() * Math.PI * 2,
+      }));
+
+      // 6 diagonal shooting stars descending top-right -> bottom-left
+      const meteors = [
+        { delay: 0.0, dur: 0.72, startX: 0.86, startY: -0.06, dx: -0.62, dy: 0.92, main: true, width: 5.5 },
+        { delay: 0.08, dur: 0.62, startX: 0.62, startY: -0.08, dx: -0.56, dy: 0.88, main: false, width: 3.4 },
+        { delay: 0.14, dur: 0.66, startX: 1.02, startY: 0.08, dx: -0.64, dy: 0.84, main: false, width: 3.8 },
+        { delay: 0.22, dur: 0.56, startX: 0.75, startY: -0.1, dx: -0.58, dy: 0.86, main: false, width: 2.8 },
+        { delay: 0.28, dur: 0.64, startX: 0.96, startY: 0.22, dx: -0.62, dy: 0.8, main: false, width: 3.0 },
+        { delay: 0.36, dur: 0.55, startX: 0.52, startY: -0.06, dx: -0.54, dy: 0.85, main: false, width: 2.4 },
+      ];
+
+      interface Spark {
+        x: number;
+        y: number;
+        vx: number;
+        vy: number;
+        life: number;
+        maxLife: number;
+        size: number;
+        color: string;
+      }
+      const sparks: Spark[] = [];
+
+      const getShiftColor = (p: number, meteorIdx: number): string => {
+        if (targetTier === 3) {
+          return mixHex(rgbIce, rgbSky, Math.min(1, p * 1.15));
+        }
+        if (targetTier === 4) {
+          if (p < 0.38) return mixHex(rgbSky, rgbViolet, p / 0.38);
+          return mixHex(rgbViolet, rgbMagenta, Math.min(1, (p - 0.38) / 0.62));
+        }
+        // 5★ / Gem / Chest: sky-violet -> blazing prismatic cyan-magenta-gold
+        if (p < 0.3) return mixHex(rgbSky, rgbViolet, p / 0.3);
+        if (p < 0.62) {
+          const localT = (p - 0.3) / 0.32;
+          return meteorIdx % 2 === 0
+            ? mixHex(rgbViolet, rgbMagenta, localT)
+            : mixHex(rgbViolet, rgbCyan, localT);
+        }
+        const localT = Math.min(1, (p - 0.62) / 0.38);
+        return meteorIdx % 3 === 0
+          ? mixHex(rgbMagenta, rgbGold, localT)
+          : meteorIdx % 3 === 1
+            ? mixHex(rgbCyan, rgbGold, localT)
+            : mixHex(rgbMagenta, rgbCyan, localT);
+      };
+
+      const drawMeteorTick = (now: number) => {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const globalT = Math.min(1, (now - startTime) / durationMs);
+
+        // Deep cosmic indigo-violet sky
+        const sky = ctx.createLinearGradient(0, 0, w, h);
+        sky.addColorStop(0, '#050816');
+        sky.addColorStop(0.55, '#111033');
+        sky.addColorStop(1, '#23164A');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h);
+
+        // Subtle drifting nebula wash keyed to color-shift progress
+        const nebulaAlpha = Math.sin(globalT * Math.PI) * (targetTier === 5 ? 0.36 : 0.24);
+        const nebColor =
+          targetTier === 5 && globalT > 0.45
+            ? `rgba(232, 121, 249, ${nebulaAlpha})`
+            : targetTier === 4 && globalT > 0.35
+              ? `rgba(168, 85, 247, ${nebulaAlpha})`
+              : `rgba(56, 189, 248, ${nebulaAlpha})`;
+        const neb = ctx.createRadialGradient(w * 0.46, h * 0.56, 10, w * 0.46, h * 0.56, Math.max(w, h) * 0.65);
+        neb.addColorStop(0, nebColor);
+        neb.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = neb;
+        ctx.fillRect(0, 0, w, h);
+
+        // Twinkling starfield
+        for (const s of bgStars) {
+          const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.004 + s.twinkleOffset));
+          ctx.fillStyle = `rgba(241, 245, 249, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Meteors
+        meteors.forEach((m, idx) => {
+          const local = (globalT - m.delay) / m.dur;
+          if (local <= 0 || local > 1.25) return;
+          const clamped = Math.min(1, local);
+          const eased = 1 - Math.pow(1 - clamped, 1.35);
+
+          const headX = (m.startX + m.dx * eased) * w;
+          const headY = (m.startY + m.dy * eased) * h;
+          const tailLen = m.main ? 0.36 : 0.26;
+          const tailEased = Math.max(0, eased - tailLen);
+          const tailX = (m.startX + m.dx * tailEased) * w;
+          const tailY = (m.startY + m.dy * tailEased) * h;
+
+          const headCol = getShiftColor(globalT, idx);
+          const midCol = getShiftColor(Math.max(0, globalT - 0.18), idx);
+          const fadeOut = local > 1 ? Math.max(0, 1 - (local - 1) / 0.25) : 1;
+
+          // Tapered luminous trail
+          ctx.save();
+          ctx.globalAlpha = fadeOut;
+          ctx.globalCompositeOperation = 'lighter';
+          const grad = ctx.createLinearGradient(tailX, tailY, headX, headY);
+          grad.addColorStop(0, 'rgba(255,255,255,0)');
+          grad.addColorStop(0.5, midCol);
+          grad.addColorStop(0.92, headCol);
+          grad.addColorStop(1, '#FFFFFF');
+
+          ctx.strokeStyle = grad;
+          ctx.lineCap = 'round';
+          ctx.lineWidth = m.width * 3.1;
+          ctx.globalAlpha = fadeOut * 0.28;
+          ctx.beginPath();
+          ctx.moveTo(tailX, tailY);
+          ctx.lineTo(headX, headY);
+          ctx.stroke();
+
+          ctx.lineWidth = m.width * 1.15;
+          ctx.globalAlpha = fadeOut * 0.95;
+          ctx.beginPath();
+          ctx.moveTo(tailX, tailY);
+          ctx.lineTo(headX, headY);
+          ctx.stroke();
+
+          // Glowing meteor head + 4-point starflare
+          const halo = ctx.createRadialGradient(headX, headY, 1, headX, headY, m.width * 7.5);
+          halo.addColorStop(0, '#FFFFFF');
+          halo.addColorStop(0.28, headCol);
+          halo.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(headX, headY, m.width * 7.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          const flare = m.width * (m.main ? 4.2 : 2.8);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.moveTo(headX, headY - flare);
+          ctx.lineTo(headX + flare * 0.18, headY - flare * 0.18);
+          ctx.lineTo(headX + flare, headY);
+          ctx.lineTo(headX + flare * 0.18, headY + flare * 0.18);
+          ctx.lineTo(headX, headY + flare);
+          ctx.lineTo(headX - flare * 0.18, headY + flare * 0.18);
+          ctx.lineTo(headX - flare, headY);
+          ctx.lineTo(headX - flare * 0.18, headY - flare * 0.18);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+
+          // Spawn trailing stardust sparks
+          if (local < 0.98 && sparks.length < 180) {
+            sparks.push({
+              x: headX + (Math.random() - 0.5) * 10,
+              y: headY + (Math.random() - 0.5) * 10,
+              vx: (Math.random() - 0.5) * 1.4,
+              vy: (Math.random() - 0.5) * 1.4,
+              life: 0,
+              maxLife: 24 + Math.random() * 20,
+              size: 1.5 + Math.random() * 2.8,
+              color: Math.random() > 0.4 ? headCol : '#FFFFFF',
+            });
+          }
+        });
+
+        // Update & draw sparks
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = sparks.length - 1; i >= 0; i -= 1) {
+          const sp = sparks[i];
+          sp.life += 1;
+          sp.x += sp.vx;
+          sp.y += sp.vy;
+          if (sp.life >= sp.maxLife) {
+            sparks.splice(i, 1);
+            continue;
+          }
+          const a = 1 - sp.life / sp.maxLife;
+          ctx.globalAlpha = a * 0.9;
+          ctx.fillStyle = sp.color;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.size * a, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Final radiant flash burst (wordless color climax)
+        if (globalT > 0.68) {
+          const flashT = (globalT - 0.68) / 0.32;
+          const burstAlpha = Math.sin(flashT * Math.PI * 0.72) * (targetTier === 5 ? 0.92 : targetTier === 4 ? 0.68 : 0.48);
+          const burstGrad = ctx.createRadialGradient(
+            w * 0.28,
+            h * 0.82,
+            0,
+            w * 0.28,
+            h * 0.82,
+            Math.max(w, h) * (0.25 + flashT * 0.95)
+          );
+          if (targetTier === 5) {
+            burstGrad.addColorStop(0, `rgba(255,255,255,${burstAlpha})`);
+            burstGrad.addColorStop(0.28, `rgba(253,224,71,${burstAlpha * 0.82})`);
+            burstGrad.addColorStop(0.58, `rgba(232,121,249,${burstAlpha * 0.6})`);
+            burstGrad.addColorStop(1, 'rgba(56,189,248,0)');
+          } else if (targetTier === 4) {
+            burstGrad.addColorStop(0, `rgba(255,255,255,${burstAlpha})`);
+            burstGrad.addColorStop(0.35, `rgba(232,121,249,${burstAlpha * 0.72})`);
+            burstGrad.addColorStop(0.7, `rgba(168,85,247,${burstAlpha * 0.45})`);
+            burstGrad.addColorStop(1, 'rgba(15,23,42,0)');
+          } else {
+            burstGrad.addColorStop(0, `rgba(255,255,255,${burstAlpha})`);
+            burstGrad.addColorStop(0.45, `rgba(125,211,252,${burstAlpha * 0.58})`);
+            burstGrad.addColorStop(1, 'rgba(15,23,42,0)');
+          }
+          ctx.fillStyle = burstGrad;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        if (globalT < 1) {
+          animId = window.requestAnimationFrame(drawMeteorTick);
+        }
+      };
+
+      animId = window.requestAnimationFrame(drawMeteorTick);
+      return () => window.cancelAnimationFrame(animId);
+    }
 
     const colors =
       phase === 'ticket'
@@ -398,11 +682,13 @@ export const GachaRevealModal: React.FC<GachaRevealModalProps> = ({
   return (
     <div
       className={`fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overflow-x-hidden p-3 sm:p-5 ${
-        phase === 'revealed'
-          ? 'bg-gradient-to-b from-[#6FA6DF] via-[#92B9EC] to-[#D8C7F0]'
-          : phase === 'ticket'
-            ? ''
-            : `${skyBackdropGradient}`
+        phase === 'crystal_meteor'
+          ? 'bg-[#050816]'
+          : phase === 'revealed'
+            ? 'bg-gradient-to-b from-[#6FA6DF] via-[#92B9EC] to-[#D8C7F0]'
+            : phase === 'ticket'
+              ? ''
+              : `${skyBackdropGradient}`
       }`}
       style={modalBackgroundStyle}
       role="dialog"
@@ -413,7 +699,8 @@ export const GachaRevealModal: React.FC<GachaRevealModalProps> = ({
       data-banner-theme={bannerTheme.id}
       data-skin-drop={isSkinDropSummary ? 'true' : 'false'}
     >
-      {/* Dreamy Sky Background Decor & Clouds */}
+      {/* Dreamy Sky Background Decor & Clouds (hidden during wordless Crystal meteor cutscene) */}
+      {phase !== 'crystal_meteor' && (
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         {/* Pastel Rainbow Arch */}
         <svg
@@ -463,9 +750,14 @@ export const GachaRevealModal: React.FC<GachaRevealModalProps> = ({
           </svg>
         </div>
       </div>
+      )}
 
-      {/* Live Canvas Sparkle Particles */}
-      <canvas ref={canvasRef} className="pointer-events-none fixed inset-0 w-full h-full" />
+      {/* Live Canvas Sparkle Particles & Crystal Meteor Shower */}
+      <canvas
+        ref={canvasRef}
+        data-testid={phase === 'crystal_meteor' ? 'crystal-meteor-canvas' : 'gacha-fx-canvas'}
+        className="pointer-events-none fixed inset-0 w-full h-full"
+      />
 
       {/* Top-Right Always-Accessible Skip Button during Cutscene Stages */}
       {phase !== 'revealed' && (
@@ -813,12 +1105,12 @@ export const GachaRevealModal: React.FC<GachaRevealModalProps> = ({
             <Sparkles className="w-4 h-4 shrink-0" />
             <span>
               {isSkinDropSummary
-                ? 'Hào Quang Huyền Thoại · Nổ Skin!'
+                ? 'Ánh Sắc Đặc Biệt'
                 : summary.highestRarity === 5
-                  ? 'Đồng Hồ Điểm Khắc 5★ Hoàng Kim!'
+                  ? '5★ Hoàng Kim'
                   : summary.highestRarity === 4
-                    ? 'Tinh Quang Tử Tinh 4★ Rực Sáng!'
-                    : 'Ánh Sao Băng Lam 3★ Đang Hiện Hình...'}
+                    ? '4★ Tử Tinh'
+                    : '3★ Băng Lam'}
             </span>
           </p>
         </div>
@@ -843,7 +1135,7 @@ export const GachaRevealModal: React.FC<GachaRevealModalProps> = ({
                   ? summary.isCrystalMode || currentSkinSpot.crystalShardsEarned
                     ? `TRÙNG SKIN · +${currentSkinSpot.crystalShardsEarned || 100} CRYSTAL SHARDS`
                     : `TRÙNG SKIN · +${currentSkinSpot.pointsEarned} HUY HIỆU`
-                  : 'NỔ SKIN ĐẶC BIỆT!'}
+                  : 'TRANG PHỤC MỚI'}
               </span>
             </div>
 
@@ -955,15 +1247,15 @@ export const GachaRevealModal: React.FC<GachaRevealModalProps> = ({
               </p>
               <h3 className="font-display text-2xl sm:text-3xl font-bold text-white mt-0.5">
                 {summary.isCrystalMode && (summary.crystalGemsEarned ?? 0) > 0
-                  ? 'Chúc Mừng! Nổ Đá Quý Crystal!'
+                  ? 'Đá Quý Crystal'
                   : summary.isCrystalMode && (summary.characterChestsEarned ?? 0) > 0
-                    ? 'Nhận Được Rương Nhân Vật Tự Chọn!'
+                    ? 'Rương Nhân Vật Tự Chọn'
                     : isSkinDropSummary
-                      ? 'Chúc Mừng! Nổ Skin Đặc Biệt!'
+                      ? 'Trang Phục Mới'
                       : summary.highestRarity === 5
-                        ? 'Chúc Mừng! Nổ Vàng Hoàng Kim 5★!'
+                        ? 'Kết Quả 5★'
                         : summary.highestRarity === 4
-                          ? 'Chúc Mừng! Nổ Tím Tử Tinh 4★!'
+                          ? 'Kết Quả 4★'
                           : 'Kết Quả Triệu Hồi'}
               </h3>
             </div>
@@ -1204,6 +1496,14 @@ const PullCard: React.FC<{
               autoCrop
               maxDimension={260}
               className="relative z-10 w-full h-full object-contain p-2"
+            />
+          ) : isMaterial && item.iconUrl ? (
+            <CutoutImage
+              src={item.iconUrl}
+              alt={item.label}
+              autoCrop
+              maxDimension={260}
+              className="relative z-10 w-full h-full object-contain p-2.5"
             />
           ) : (
             <img

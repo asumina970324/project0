@@ -30,6 +30,7 @@ import {
   SmallItemKey,
   Wallet,
 } from '../types';
+import { resolveCrystalChestCharacters } from './elementKitTheme';
 import { isCrystalSkin } from './skinTier';
 
 export interface GachaState {
@@ -45,6 +46,7 @@ export interface GachaState {
   crystalChestCount?: number;
   crystalChestPicks?: Record<string, number>;
   crystalPoolSkinIds?: string[];
+  crystalChestCharacters?: string[];
   crystalMaterials?: Record<string, number>;
 }
 
@@ -785,11 +787,15 @@ export function executeCrystalGachaRoll(
       crystalChestCount += 1;
       characterChestsEarned += 1;
       highestRarity = 5;
+      const chestChars = resolveCrystalChestCharacters(
+        state.crystalChestCharacters,
+        CRYSTAL_CHEST_CHARACTER_NAMES
+      );
       pulls.push({
         id: `crystal-pull-${crystalTotalRolls}-${i}`,
         rarity: 5,
         label: 'Rương Nhân Vật Tự Chọn',
-        sublabel: 'Tự chọn 1 trong 4: Gris · Xaloben · Bertha · Sayuri',
+        sublabel: `Tự chọn 1 trong ${chestChars.length}: ${chestChars.join(' · ')}`,
         pointsEarned: 0,
         isCharacterChest: true,
         iconUrl: CRYSTAL_STONE_PURPLE_ICON,
@@ -941,7 +947,11 @@ export function openCrystalCharacterChest(
       reason: 'Hiện chưa có Rương Nhân Vật Tự Chọn nào trong túi.',
     };
   }
-  const canonical = CRYSTAL_CHEST_CHARACTER_NAMES.find(
+  const allowedChars = resolveCrystalChestCharacters(
+    state.crystalChestCharacters,
+    CRYSTAL_CHEST_CHARACTER_NAMES
+  );
+  const canonical = allowedChars.find(
     (name) => name.toLowerCase() === characterName.trim().toLowerCase()
   );
   if (!canonical) {

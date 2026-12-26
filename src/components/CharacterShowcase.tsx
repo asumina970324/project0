@@ -67,6 +67,7 @@ import {
 } from '../utils/weaponMeta';
 import { CharacterKitSection } from './CharacterKitSection';
 import { PaginationBar } from './PaginationBar';
+import { getElementKitTheme } from '../utils/elementKitTheme';
 import { formatSkinTierLabel, isCrystalSkin } from '../utils/skinTier';
 
 interface CharacterShowcaseProps {
@@ -1674,130 +1675,187 @@ export const CharacterShowcase: React.FC<CharacterShowcaseProps> = ({
             <div className="lg:col-span-5 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col justify-between">
               <div>
                 {/* Infobox Title Header */}
-                <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white p-5 sm:p-6 space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="min-w-12 h-12 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center gap-1 p-2 shrink-0">
-                        {activeDisplay.characterKind === 'duo' ? (
-                          activeDuoPartners.map((p) => (
+                {(() => {
+                  const headerElKey = effectiveElementMeta?.key || activeDisplay.elementKey;
+                  const headerTheme = getElementKitTheme(headerElKey);
+                  const isIceHeader = headerElKey === 'ice';
+                  const isDuoHeader = activeDisplay.characterKind === 'duo';
+                  const iconUrl =
+                    effectiveElementMeta?.iconUrl || activeDisplay.elementMeta.iconUrl;
+                  const iconLabel =
+                    effectiveElementMeta?.label || activeDisplay.elementMeta.label;
+                  return (
+                    <div
+                      data-testid="char-dossier-header"
+                      data-header-element={headerElKey}
+                      className={`relative overflow-hidden ${
+                        isDuoHeader
+                          ? 'bg-gradient-to-br from-white via-indigo-50/65 to-violet-200/85 border-indigo-200/80'
+                          : `${headerTheme.dossierHeaderGradient} ${headerTheme.dossierBorderClass}`
+                      } text-slate-900 p-5 sm:p-6 space-y-3 border-b`}
+                    >
+                      {/* Subtle nested element emblem watermark in bottom-right corner */}
+                      {!isDuoHeader && (
+                        <img
+                          src={iconUrl}
+                          alt=""
+                          aria-hidden="true"
+                          className={`pointer-events-none select-none absolute -right-4 -bottom-4 w-28 h-28 object-contain ${
+                            isIceHeader ? 'opacity-[0.18] drop-shadow-sm' : 'opacity-[0.14]'
+                          }`}
+                        />
+                      )}
+
+                      <div className="relative z-10 flex items-start justify-between gap-3">
+                        {/* Name & Subtitle First (Left) */}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3
+                              data-testid="char-dossier-name"
+                              className="font-display text-2xl sm:text-3xl font-bold text-slate-900 leading-tight"
+                            >
+                              {activeCharacter.name}
+                            </h3>
+                            <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-100/95 border border-amber-300/90 px-2 py-0.5 text-xs font-bold text-amber-800 shadow-xs">
+                              {activeCharacter.rarity}★
+                              <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                            </span>
+                          </div>
+                          <p
+                            className={`text-xs sm:text-sm font-medium mt-0.5 ${
+                              isDuoHeader ? 'text-indigo-700' : headerTheme.accentTextClass
+                            }`}
+                          >
+                            {activeForm
+                              ? `${activeForm.formName} · ${activeCharacter.title}`
+                              : activeCharacter.title}
+                          </p>
+                        </div>
+
+                        {/* Element Icon Nested Inside Right Side */}
+                        <div
+                          className={`min-w-12 h-12 rounded-xl border shadow-xs flex items-center justify-center gap-1 p-2 shrink-0 ${
+                            isDuoHeader
+                              ? 'bg-white/85 border-indigo-200/80'
+                              : isIceHeader
+                                ? 'bg-sky-500/90 border-sky-300/90'
+                                : 'bg-white/80 border-white/90'
+                          }`}
+                        >
+                          {isDuoHeader ? (
+                            activeDuoPartners.map((p) => (
+                              <img
+                                key={p.name}
+                                src={ELEMENT_META[p.elementKey].iconUrl}
+                                alt={ELEMENT_META[p.elementKey].label}
+                                className="w-6 h-6 object-contain"
+                              />
+                            ))
+                          ) : (
                             <img
-                              key={p.name}
-                              src={ELEMENT_META[p.elementKey].iconUrl}
-                              alt={ELEMENT_META[p.elementKey].label}
-                              className="w-6 h-6 object-contain"
+                              src={iconUrl}
+                              alt={iconLabel}
+                              className={`w-8 h-8 object-contain ${
+                                isIceHeader
+                                  ? 'drop-shadow-[0_1px_2px_rgba(12,74,110,0.4)]'
+                                  : ''
+                              }`}
                             />
-                          ))
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="relative z-10 flex flex-wrap items-center gap-2 pt-1 text-xs">
+                        {isDuoHeader ? (
+                          activeDuoPartners.map((p) => {
+                            const pIce = p.elementKey === 'ice';
+                            return (
+                              <span
+                                key={p.name}
+                                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-semibold shadow-2xs backdrop-blur-xs ${headerTheme.dossierBadgeClass}`}
+                              >
+                                <span
+                                  className={`w-4 h-4 rounded-full inline-flex items-center justify-center p-0.5 shrink-0 ${
+                                    pIce ? 'bg-sky-500' : ''
+                                  }`}
+                                >
+                                  <img
+                                    src={ELEMENT_META[p.elementKey].iconUrl}
+                                    alt={ELEMENT_META[p.elementKey].label}
+                                    className="w-3.5 h-3.5 object-contain"
+                                  />
+                                </span>
+                                <span>
+                                  {p.name} ({ELEMENT_META[p.elementKey].label})
+                                </span>
+                              </span>
+                            );
+                          })
                         ) : (
-                          <img
-                            src={
-                              effectiveElementMeta?.iconUrl ||
-                              activeDisplay.elementMeta.iconUrl
-                            }
-                            alt={
-                              effectiveElementMeta?.label ||
-                              activeDisplay.elementMeta.label
-                            }
-                            className="w-8 h-8 object-contain"
-                          />
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-semibold shadow-2xs backdrop-blur-xs ${headerTheme.dossierBadgeClass}`}
+                          >
+                            <span
+                              className={`w-4 h-4 rounded-full inline-flex items-center justify-center shrink-0 ${
+                                isIceHeader ? 'bg-sky-500 p-0.5' : ''
+                              }`}
+                            >
+                              <img
+                                src={iconUrl}
+                                alt={iconLabel}
+                                className="w-3.5 h-3.5 object-contain"
+                              />
+                            </span>
+                            <span>Hệ {iconLabel}</span>
+                          </span>
+                        )}
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-semibold shadow-2xs backdrop-blur-xs ${headerTheme.dossierBadgeClass}`}
+                        >
+                          <span className="w-4 h-4 rounded bg-slate-100 border border-slate-200 inline-flex items-center justify-center p-0.5 shrink-0">
+                            <img
+                              src={
+                                effectiveCombatRoleMeta?.iconUrl ||
+                                activeDisplay.combatRoleMeta.iconUrl
+                              }
+                              alt={
+                                effectiveCombatRoleMeta?.label ||
+                                activeDisplay.combatRoleMeta.label
+                              }
+                              className="w-3 h-3 object-contain"
+                            />
+                          </span>
+                          <span>
+                            {effectiveCombatRoleMeta?.label ||
+                              activeDisplay.combatRoleMeta.label}
+                          </span>
+                        </span>
+                        {activeVersionTag && (
+                          <span
+                            data-testid="char-hero-version-label"
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono tabular-nums font-semibold shadow-2xs backdrop-blur-xs ${headerTheme.dossierAccentBadgeClass}`}
+                          >
+                            Phiên bản {activeVersionTag}
+                          </span>
+                        )}
+                        {effectiveHasE6 && (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold shadow-2xs backdrop-blur-xs ${headerTheme.dossierAccentBadgeClass}`}
+                          >
+                            <Sparkles className="w-3 h-3 text-amber-600" /> Có Ảnh E6
+                          </span>
+                        )}
+                        {totalBondCount > 0 && (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-medium font-mono tabular-nums shadow-2xs backdrop-blur-xs ${headerTheme.dossierBadgeClass}`}
+                          >
+                            {totalBondCount} Bond
+                          </span>
                         )}
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3
-                            data-testid="char-dossier-name"
-                            className="font-display text-2xl sm:text-3xl font-bold text-white leading-tight"
-                          >
-                            {activeCharacter.name}
-                          </h3>
-                          <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-400/20 border border-amber-300/40 px-2 py-0.5 text-xs font-bold text-amber-300">
-                            {activeCharacter.rarity}★
-                            <Star className="w-3 h-3 fill-current" />
-                          </span>
-                        </div>
-                        <p className="text-xs sm:text-sm text-amber-200/90 mt-0.5">
-                          {activeForm
-                            ? `${activeForm.formName} · ${activeCharacter.title}`
-                            : activeCharacter.title}
-                        </p>
-                      </div>
                     </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs text-slate-300">
-                    {activeDisplay.characterKind === 'duo' ? (
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-                        {activeDuoPartners.map((p) => (
-                          <span key={p.name} className="inline-flex items-center gap-1">
-                            <img
-                              src={ELEMENT_META[p.elementKey].iconUrl}
-                              alt={ELEMENT_META[p.elementKey].label}
-                              className="w-3.5 h-3.5 object-contain"
-                            />
-                            <span>
-                              {p.name} ({ELEMENT_META[p.elementKey].label})
-                            </span>
-                          </span>
-                        ))}
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-                        <img
-                          src={
-                            effectiveElementMeta?.iconUrl ||
-                            activeDisplay.elementMeta.iconUrl
-                          }
-                          alt={
-                            effectiveElementMeta?.label ||
-                            activeDisplay.elementMeta.label
-                          }
-                          className="w-3.5 h-3.5 object-contain"
-                        />
-                        <span>
-                          Hệ{' '}
-                          {effectiveElementMeta?.label ||
-                            activeDisplay.elementMeta.label}
-                        </span>
-                      </span>
-                    )}
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-                      <span className="w-4 h-4 rounded bg-white/95 inline-flex items-center justify-center p-0.5 shrink-0">
-                        <img
-                          src={
-                            effectiveCombatRoleMeta?.iconUrl ||
-                            activeDisplay.combatRoleMeta.iconUrl
-                          }
-                          alt={
-                            effectiveCombatRoleMeta?.label ||
-                            activeDisplay.combatRoleMeta.label
-                          }
-                          className="w-3 h-3 object-contain"
-                        />
-                      </span>
-                      <span>
-                        {effectiveCombatRoleMeta?.label ||
-                          activeDisplay.combatRoleMeta.label}
-                      </span>
-                    </span>
-                    {activeVersionTag && (
-                      <span
-                        data-testid="char-hero-version-label"
-                        className="font-mono tabular-nums text-amber-300 font-semibold"
-                      >
-                        · Phiên bản {activeVersionTag}
-                      </span>
-                    )}
-                    {effectiveHasE6 && (
-                      <span className="inline-flex items-center gap-1 text-amber-200 font-semibold">
-                        · <Sparkles className="w-3 h-3" /> Có Ảnh E6
-                      </span>
-                    )}
-                    {totalBondCount > 0 && (
-                      <span className="inline-flex items-center gap-1 text-slate-200 font-medium font-mono tabular-nums">
-                        · {totalBondCount} Bond
-                      </span>
-                    )}
-                  </div>
-                </div>
+                  );
+                })()}
 
                 {/* Inline 2-Element Configurator for Lonny & Manday (No Admin Required) */}
                 {activeDisplay.characterKind === 'duo' && onSaveCharacter && (

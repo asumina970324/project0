@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Backpack,
   Check,
-  Edit3,
   Gem,
   Gift,
   Info,
@@ -30,10 +29,18 @@ import {
 import {
   CharacterProfile,
   CrystalMaterialKey,
+  ElementKey,
   Skin,
   Wallet,
 } from '../types';
-import { resolveCharacterPrimaryPortrait } from '../utils/elementMeta';
+import {
+  pickNextRandomCrystalSkinIndex,
+  resolveCrystalChestCharacters,
+} from '../utils/elementKitTheme';
+import {
+  resolveCharacterElementKey,
+  resolveCharacterPrimaryPortrait,
+} from '../utils/elementMeta';
 import {
   getCrystalGemDropProbability,
   getCurrencyBalance,
@@ -41,12 +48,14 @@ import {
   resolveCrystalFourStarPoolSkins,
 } from '../utils/gachaEngine';
 import { formatSkinTierLabel, isCrystalSkin } from '../utils/skinTier';
+import { CrystalArchCard } from './CrystalArchCard';
 import { CrystalBadge } from './CrystalBadge';
 import { CrystalChestModal } from './CrystalChestModal';
 import { CrystalShopModal } from './CrystalShopModal';
 import { CutoutImage } from './CutoutImage';
 
 export const CRYSTAL_PERMANENT_BANNER_ID = 'banner-crystal-permanent';
+export const CRYSTAL_ROTATION_INTERVAL_MS = 90_000; // 1.5 minutes random Crystal skin rotation
 
 interface CrystalGachaPanelProps {
   skins: Skin[];
@@ -58,13 +67,13 @@ interface CrystalGachaPanelProps {
   crystalChestCount: number;
   crystalChestPicks: Record<string, number>;
   crystalPoolSkinIds: string[];
+  crystalChestCharacters?: string[];
   crystalMaterials: Record<string, number>;
   onCrystalRoll: (count: 1 | 5) => void;
   onOpenCrystalChest: (characterName: string) => void;
   onRedeemCrystalSkin: (skin: Skin) => void;
   onRedeemGemWithShards: () => void;
   onRedeemSkinWithShards: (skin: Skin, shardCost: number) => void;
-  onUpdateCrystalPool: (skinIds: string[]) => void;
   onSelectSkin: (skin: Skin) => void;
 }
 
@@ -85,37 +94,63 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
   crystalChestCount,
   crystalChestPicks,
   crystalPoolSkinIds,
+  crystalChestCharacters,
   crystalMaterials,
   onCrystalRoll,
   onOpenCrystalChest,
   onRedeemCrystalSkin,
   onRedeemGemWithShards,
   onRedeemSkinWithShards,
-  onUpdateCrystalPool,
   onSelectSkin,
 }) => {
   const [showRatesModal, setShowRatesModal] = useState(false);
-  const [showPoolModal, setShowPoolModal] = useState(false);
   const [chestModalOpen, setChestModalOpen] = useState(false);
   const [crystalShopOpen, setCrystalShopOpen] = useState(false);
 
   const fourStarPool = resolveCrystalFourStarPoolSkins(skins, crystalPoolSkinIds);
   const fiveStarShopPool = resolveCrystalFiveStarShopSkins(skins);
-  const allFourStarSkins = skins.filter((s) => s.tier === 4 && !isCrystalSkin(s));
+  const chestCharacterNames = resolveCrystalChestCharacters(
+    crystalChestCharacters,
+    CRYSTAL_CHEST_CHARACTER_NAMES
+  );
 
-  const [draftPoolIds, setDraftPoolIds] = useState<string[]>(() =>
-    fourStarPool.map((s) => s.id)
+  // Rotate strictly among skins tagged Crystal every 1.5 minutes
+  const crystalTaggedSkins = useMemo(
+    () => skins.filter((s) => isCrystalSkin(s)),
+    [skins]
+  );
+
+  const [spotlightIndex, setSpotlightIndex] = useState<number>(() =>
+    crystalTaggedSkins.length > 1
+      ? Math.floor(Math.random() * crystalTaggedSkins.length)
+      : 0
   );
 
   useEffect(() => {
-    if (showPoolModal) {
-      setDraftPoolIds(fourStarPool.map((s) => s.id));
+    if (spotlightIndex >= crystalTaggedSkins.length) {
+      setSpotlightIndex(0);
     }
-  }, [showPoolModal]);
+  }, [crystalTaggedSkins.length, spotlightIndex]);
 
-  const crystalTaggedSkins = skins.filter((s) => isCrystalSkin(s));
-  const spotlightSkin = crystalTaggedSkins[0];
+  useEffect(() => {
+    if (crystalTaggedSkins.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setSpotlightIndex((prev) =>
+        pickNextRandomCrystalSkinIndex(crystalTaggedSkins.length, prev)
+      );
+    }, CRYSTAL_ROTATION_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [crystalTaggedSkins.length]);
+
+  const spotlightSkin = crystalTaggedSkins[spotlightIndex] ?? crystalTaggedSkins[0];
   const heroArtUrl = spotlightSkin?.imageUrl || CRYSTAL_FIRST_SKIN_IMAGE;
+
+  const findCharacterElementKey = (charName: string): ElementKey => {
+    const profile = characters.find(
+      (c) => c.name.trim().toLowerCase() === charName.trim().toLowerCase()
+    );
+    return profile ? resolveCharacterElementKey(profile) : 'quantum';
+  };
 
   const stoneBalance = getCurrencyBalance(wallet, 'stone_normal');
   const gemBalance = getCurrencyBalance(wallet, 'crystal_gem');
@@ -134,18 +169,6 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
   const arcRadius = 64;
   const halfCircumference = Math.PI * arcRadius;
   const arcDashOffset = halfCircumference * (1 - pityRatio);
-
-  const toggleDraftSkin = (skinId: string) => {
-    setDraftPoolIds((prev) => {
-      if (prev.includes(skinId)) {
-        return prev.filter((id) => id !== skinId);
-      }
-      if (prev.length >= 4) {
-        return [...prev.slice(1), skinId];
-      }
-      return [...prev, skinId];
-    });
-  };
 
   const shardSkinLeft = fiveStarShopPool[0] || fourStarPool[0];
   const shardSkinTopRight = fiveStarShopPool[1] || fourStarPool[1];
@@ -271,19 +294,27 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
               <span>Vĩnh Viễn · Quay Bằng Ngọc Trực Tiếp</span>
             </div>
-            <div>
+            <div key={spotlightSkin?.id || 'default-crystal-hero'} className="animate-crystal-spotlight-in">
               <p className="text-sm sm:text-base font-bold tracking-wide text-amber-200/95">
                 {spotlightSkin?.character || 'Bertha'}
               </p>
-              <h2 className="font-display text-2xl sm:text-4xl font-bold text-white leading-tight drop-shadow-[0_3px_14px_rgba(10,17,40,0.9)]">
+              <h2
+                data-testid="crystal-spotlight-name"
+                className="font-display text-2xl sm:text-4xl font-bold text-white leading-tight drop-shadow-[0_3px_14px_rgba(10,17,40,0.9)]"
+              >
                 {spotlightSkin?.name || 'Nguyệt Mộng Pha Lê'}
               </h2>
             </div>
-            <div className="pt-0.5 flex items-center gap-2.5">
+            <div className="pt-0.5 flex flex-wrap items-center gap-2.5">
               <CrystalBadge size="md" surface="dark" />
               <span className="text-xs font-semibold text-sky-200/90">
                 Bậc {formatSkinTierLabel(spotlightSkin?.tier || 'crystal')}
               </span>
+              {crystalTaggedSkins.length > 1 && (
+                <span className="text-[11px] font-mono text-purple-200/80 tabular-nums">
+                  ({spotlightIndex + 1}/{crystalTaggedSkins.length} · tự đổi ngẫu nhiên)
+                </span>
+              )}
             </div>
           </div>
 
@@ -362,16 +393,6 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
 
               <button
                 type="button"
-                onClick={() => setShowPoolModal(true)}
-                data-testid="open-crystal-pool-editor-btn"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-950/75 hover:bg-slate-900 border border-purple-300/40 px-3 py-2 text-xs font-semibold text-purple-100 transition-colors whitespace-nowrap"
-              >
-                <Edit3 className="w-3.5 h-3.5 text-purple-300" />
-                <span>Chọn 4 Skin 4★</span>
-              </button>
-
-              <button
-                type="button"
                 onClick={() => setShowRatesModal(true)}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-slate-950/75 hover:bg-slate-900 border border-white/20 px-3 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap"
               >
@@ -405,14 +426,19 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
                   : 'Nguyệt Mộng Pha Lê'
               }
             >
-              <CutoutImage
-                src={heroArtUrl}
-                alt={spotlightSkin?.name || 'Nguyệt Mộng Pha Lê'}
-                autoCrop
-                maxDimension={1080}
-                data-testid="crystal-banner-hero-img"
-                className="w-64 h-64 sm:w-[340px] sm:h-[340px] object-contain drop-shadow-[0_22px_36px_rgba(15,23,42,0.75)] animate-crystal-float select-none"
-              />
+              <div
+                key={spotlightSkin?.id || 'default-crystal-art'}
+                className="animate-crystal-spotlight-in"
+              >
+                <CutoutImage
+                  src={heroArtUrl}
+                  alt={spotlightSkin?.name || 'Nguyệt Mộng Pha Lê'}
+                  autoCrop
+                  maxDimension={1080}
+                  data-testid="crystal-banner-hero-img"
+                  className="w-64 h-64 sm:w-[340px] sm:h-[340px] object-contain drop-shadow-[0_22px_36px_rgba(15,23,42,0.75)] animate-crystal-float select-none"
+                />
+              </div>
             </button>
           </div>
 
@@ -428,9 +454,9 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
                   type="button"
                   onClick={() => onSelectSkin(shardSkinTopRight)}
                   title={`${shardSkinTopRight.character} · ${shardSkinTopRight.name} (1,100 Shard)`}
-                  className="group absolute top-0 right-4 w-32 h-28 transition-transform duration-300 hover:scale-105"
+                  className="group absolute top-0 right-0 w-36 h-28 transition-transform duration-300 hover:scale-105"
                   style={{
-                    clipPath: 'polygon(18% 6%, 98% 0%, 72% 84%, 4% 96%)',
+                    clipPath: 'polygon(14% 6%, 98% 2%, 86% 90%, 4% 96%)',
                     background:
                       'linear-gradient(135deg, rgba(192,132,252,0.75), rgba(79,70,229,0.55))',
                     padding: '2px',
@@ -438,7 +464,7 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
                 >
                   <div
                     className="relative w-full h-full overflow-hidden bg-slate-900"
-                    style={{ clipPath: 'polygon(18% 6%, 98% 0%, 72% 84%, 4% 96%)' }}
+                    style={{ clipPath: 'polygon(14% 6%, 98% 2%, 86% 90%, 4% 96%)' }}
                   >
                     <img
                       src={shardSkinTopRight.imageUrl}
@@ -446,7 +472,7 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover object-top opacity-90 group-hover:opacity-100"
                     />
-                    <span className="absolute bottom-1.5 right-4 rounded bg-slate-950/80 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+                    <span className="absolute bottom-2 right-5 whitespace-nowrap rounded bg-slate-950/85 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 shadow-sm">
                       {shardSkinTopRight.character} 5★
                     </span>
                   </div>
@@ -489,7 +515,7 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
                 type="button"
                 onClick={() => setCrystalShopOpen(true)}
                 title="Mở Shop Đá Quý Crystal & Crystal Shards"
-                className="group absolute top-16 left-1/2 -translate-x-1/2 w-36 h-36 z-10 transition-transform duration-300 hover:scale-105 drop-shadow-[0_14px_28px_rgba(139,92,246,0.55)]"
+                className="group absolute top-20 left-1/2 -translate-x-1/2 w-36 h-36 z-10 transition-transform duration-300 hover:scale-105 drop-shadow-[0_14px_28px_rgba(139,92,246,0.55)]"
                 style={{
                   clipPath: 'polygon(6% 18%, 96% 4%, 72% 96%, 22% 76%)',
                   background:
@@ -605,7 +631,7 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
                   </span>
                 </p>
                 <p className="text-[11px] text-slate-300 mt-0.5">
-                  Gris · Xaloben · Bertha · Sayuri · Đã quay {crystalTotalRolls} lượt
+                  {chestCharacterNames.join(' · ')} · Đã quay {crystalTotalRolls} lượt
                 </p>
               </div>
             </button>
@@ -728,32 +754,48 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
         </div>
       </section>
 
-      {/* BELOW STAGE: Reward Pool + Materials Bag */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Featured 5★ Skins & Customizable 4★ Pool */}
+      {/* BELOW STAGE: Ornate Pointed-Arch Showcase (4★ Pool + 4 Chest Characters) matching warm ivory gallery style */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* 4★ Skin Pool + 5★ Highlight */}
         <div
           data-testid="crystal-four-star-pool-box"
-          className="lg:col-span-7 rounded-2xl bg-white border border-slate-200 p-5 shadow-xs space-y-4"
+          className="lg:col-span-7 rounded-3xl border border-amber-200/75 bg-gradient-to-b from-[#FFFDF7] via-[#FBF6EA] to-[#F3ECDC] p-5 sm:p-6 shadow-xs space-y-5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-amber-200/70 pb-3">
             <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <Layers className="w-4 h-4 text-purple-600" />
-              <span>Pool Trang Phục Crystal & Quy Đổi Shard</span>
+              <Layers className="w-4 h-4 text-amber-600" />
+              <span>Pool Trang Phục 4★ ({fourStarPool.length}/4)</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowPoolModal(true)}
-              className="inline-flex items-center gap-1 rounded-lg bg-purple-50 hover:bg-purple-100 border border-purple-200 px-2.5 py-1 text-xs font-bold text-purple-800 transition-colors"
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-              Tùy chỉnh 4 Skin 4★
-            </button>
+            <span className="text-[11px] font-medium text-amber-900/75">
+              {CRYSTAL_SHARD_FOUR_STAR_COST} Shards/skin · Trùng +{CRYSTAL_SHARD_DUPLICATE_AMOUNT} Shards · Cấu hình tại Admin
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4 px-1">
+            {fourStarPool.map((skin) => {
+              const owned = ownedSkinIds.includes(skin.id);
+              return (
+                <CrystalArchCard
+                  key={skin.id}
+                  title={skin.name}
+                  subtitle={skin.character}
+                  imageUrl={skin.imageUrl}
+                  elementKey={findCharacterElementKey(skin.character)}
+                  stars={4}
+                  imageMode="portrait"
+                  owned={owned}
+                  onClick={() => onSelectSkin(skin)}
+                  testId={`crystal-pool-arch-${skin.id}`}
+                  ariaLabel={`Xem trang phục ${skin.name} của ${skin.character}`}
+                />
+              );
+            })}
           </div>
 
           {fiveStarShopPool.length > 0 && (
-            <div className="space-y-2">
-              <p className="text-xs font-bold text-amber-700">
-                Skin 5★ Trọng Tâm (Janelle & Gladius · {CRYSTAL_SHARD_FIVE_STAR_COST.toLocaleString('vi-VN')} Shard/skin)
+            <div className="pt-3 border-t border-amber-200/60 space-y-2.5">
+              <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-amber-800">
+                Skin 5★ Trọng Tâm ({CRYSTAL_SHARD_FIVE_STAR_COST.toLocaleString('vi-VN')} Shards/skin)
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {fiveStarShopPool.map((skin) => {
@@ -763,20 +805,23 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
                       key={skin.id}
                       type="button"
                       onClick={() => onSelectSkin(skin)}
-                      className="flex items-center gap-2.5 rounded-xl border border-amber-200 hover:border-amber-400 bg-amber-50/50 hover:bg-amber-50 p-2 text-left transition-colors"
+                      className="flex items-center gap-3 rounded-xl border border-amber-300/70 hover:border-amber-500 bg-white/80 hover:bg-white p-2 text-left transition-colors shadow-xs"
                     >
-                      <img
-                        src={skin.imageUrl}
-                        alt={skin.name}
-                        referrerPolicy="no-referrer"
-                        className="w-12 h-12 rounded-lg object-contain bg-white border border-amber-200 shrink-0"
-                      />
+                      <div className="w-12 h-12 rounded-lg bg-[#FBF6EA] border border-amber-200/80 flex items-center justify-center shrink-0 overflow-hidden p-0.5">
+                        <CutoutImage
+                          src={skin.imageUrl}
+                          alt={skin.name}
+                          autoCrop
+                          maxDimension={160}
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-bold text-slate-900 truncate">
                           {skin.name}
                         </p>
                         <p className="text-[11px] text-amber-800 truncate font-semibold">
-                          {skin.character} · 5★ · {CRYSTAL_SHARD_FIVE_STAR_COST} Shards
+                          {skin.character} · 5★ · {CRYSTAL_SHARD_FIVE_STAR_COST.toLocaleString('vi-VN')} Shards
                         </p>
                       </div>
                       {owned && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
@@ -786,45 +831,59 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
               </div>
             </div>
           )}
+        </div>
 
-          <div className="space-y-2">
-            <p className="text-xs font-bold text-purple-800">
-              4 Skin 4★ Tự Chọn ({fourStarPool.length}/4 · {CRYSTAL_SHARD_FOUR_STAR_COST} Shard/skin · Trùng +{CRYSTAL_SHARD_DUPLICATE_AMOUNT} Shard)
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {fourStarPool.map((skin) => {
-                const owned = ownedSkinIds.includes(skin.id);
+        {/* Right Column: Ornate Pointed-Arch Chest Characters + Materials Bag */}
+        <div className="lg:col-span-5 flex flex-col gap-5">
+          {/* Rương Nhân Vật Tự Chọn — Vertical Pointed-Arch Cards */}
+          <div
+            data-testid="crystal-chest-showcase"
+            className="rounded-3xl border border-amber-200/75 bg-gradient-to-b from-[#FFFDF7] via-[#FBF6EA] to-[#F3ECDC] p-5 shadow-xs space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/70 pb-3">
+              <div className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                <Gift className="w-4 h-4 text-amber-600" />
+                <span>Rương Nhân Vật Tự Chọn</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setChestModalOpen(true)}
+                className="rounded-xl bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 hover:from-amber-200 hover:to-yellow-100 border border-amber-400/80 px-3 py-1 text-[11px] font-bold text-slate-950 whitespace-nowrap shadow-xs"
+              >
+                Mở Rương ({crystalChestCount})
+              </button>
+            </div>
+
+            <div className="grid grid-cols-4 gap-2 sm:gap-2.5">
+              {chestCharacterNames.map((name) => {
+                const profile = characters.find(
+                  (c) => c.name.trim().toLowerCase() === name.toLowerCase()
+                );
+                const portrait = profile ? resolveCharacterPrimaryPortrait(profile) : '';
+                const elKey = profile ? resolveCharacterElementKey(profile) : 'quantum';
+                const count = Math.max(0, crystalChestPicks[name] ?? 0);
                 return (
-                  <button
-                    key={skin.id}
-                    type="button"
-                    onClick={() => onSelectSkin(skin)}
-                    className="flex items-center gap-2.5 rounded-xl border border-slate-200 hover:border-purple-400 bg-slate-50/70 hover:bg-purple-50/40 p-2 text-left transition-colors"
-                  >
-                    <img
-                      src={skin.imageUrl}
-                      alt={skin.name}
-                      referrerPolicy="no-referrer"
-                      className="w-12 h-12 rounded-lg object-contain bg-white border border-slate-200 shrink-0"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-slate-900 truncate">
-                        {skin.name}
-                      </p>
-                      <p className="text-[11px] text-slate-500 truncate">
-                        {skin.character} · {formatSkinTierLabel(skin.tier)}
-                      </p>
-                    </div>
-                    {owned && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
-                  </button>
+                  <CrystalArchCard
+                    key={name}
+                    title={name}
+                    imageUrl={portrait}
+                    elementKey={elKey}
+                    stars={profile?.rarity === 4 ? 4 : 5}
+                    imageMode="portrait"
+                    countBadge={count}
+                    compact
+                    onClick={() => setChestModalOpen(true)}
+                    testId={`crystal-chest-arch-${name}`}
+                    ariaLabel={`Mở rương chọn ${name}`}
+                  />
                 );
               })}
             </div>
+            <p className="text-[10px] text-amber-900/70 text-center">
+              Danh sách 4 nhân vật rương được cấu hình tại Quản Trị Studio (Admin)
+            </p>
           </div>
-        </div>
 
-        {/* Right Column: Rương Nhân Vật + Túi Nhựa & Nguyên Liệu Nâng Cấp Trang Bị */}
-        <div className="lg:col-span-5 flex flex-col gap-4">
           {/* Túi Nhựa & Nguyên Liệu Trang Bị */}
           <div
             data-testid="crystal-materials-bag"
@@ -835,7 +894,7 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
                 <Backpack className="w-4 h-4 text-indigo-600" />
                 <span>Túi Nhựa & Nguyên Liệu Nâng Cấp Trang Bị</span>
               </div>
-              <span className="text-[11px] text-slate-500">Nhận khi quay Crystal</span>
+              <span className="text-[11px] text-slate-500">Nhận khi quay</span>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -870,165 +929,10 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
               })}
             </div>
           </div>
-
-          {/* Rương Nhân Vật Tự Chọn */}
-          <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-xs space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                <Gift className="w-4 h-4 text-amber-500" />
-                <span>Rương Nhân Vật Tự Chọn</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setChestModalOpen(true)}
-                className="rounded-lg bg-amber-400 hover:bg-amber-300 px-2.5 py-1 text-[11px] font-bold text-slate-950 whitespace-nowrap"
-              >
-                Mở Rương ({crystalChestCount})
-              </button>
-            </div>
-
-            <div className="grid grid-cols-4 gap-2">
-              {CRYSTAL_CHEST_CHARACTER_NAMES.map((name) => {
-                const profile = characters.find(
-                  (c) => c.name.trim().toLowerCase() === name.toLowerCase()
-                );
-                const portrait = profile ? resolveCharacterPrimaryPortrait(profile) : '';
-                const count = Math.max(0, crystalChestPicks[name] ?? 0);
-                return (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => setChestModalOpen(true)}
-                    className="rounded-lg border border-slate-200 bg-slate-50 hover:border-amber-400 p-1.5 text-center transition-colors"
-                  >
-                    <div className="w-full aspect-square rounded-md overflow-hidden bg-slate-900 mb-1 flex items-center justify-center">
-                      {portrait ? (
-                        <img
-                          src={portrait}
-                          alt={name}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover object-top"
-                        />
-                      ) : (
-                        <span className="text-xs font-bold text-purple-200">
-                          {name.slice(0, 2).toUpperCase()}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] font-bold text-slate-900 truncate">{name}</p>
-                    {count > 0 && (
-                      <p className="text-[10px] font-mono text-emerald-700 font-bold">
-                        ×{count}
-                      </p>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </div>
       </div>
 
-      {/* 4★ Skin Pool Customizer Modal */}
-      {showPoolModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Chọn 4 Skin 4 sao cho Pool Crystal"
-          data-testid="crystal-pool-editor-modal"
-        >
-          <div className="w-full max-w-2xl rounded-2xl bg-white border border-slate-200 p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="font-display text-xl font-bold text-slate-900">
-                  Tùy Chỉnh 4 Skin 4★ Trong Pool Crystal
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Chọn đúng 4 trang phục 4★ sẽ xuất hiện trong Banner Crystal Vĩnh Viễn ({draftPoolIds.length}/4 đã chọn)
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowPoolModal(false)}
-                aria-label="Đóng chỉnh sửa pool 4 sao"
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[55vh] overflow-y-auto pr-1">
-              {allFourStarSkins.map((skin) => {
-                const picked = draftPoolIds.includes(skin.id);
-                return (
-                  <button
-                    key={skin.id}
-                    type="button"
-                    data-testid={`crystal-pool-choice-${skin.id}`}
-                    onClick={() => toggleDraftSkin(skin.id)}
-                    className={`flex items-center gap-3 rounded-xl border p-2.5 text-left transition-all ${
-                      picked
-                        ? 'border-purple-500 bg-purple-50 ring-1 ring-purple-300'
-                        : 'border-slate-200 bg-slate-50/70 hover:bg-slate-100'
-                    }`}
-                  >
-                    <img
-                      src={skin.imageUrl}
-                      alt={skin.name}
-                      referrerPolicy="no-referrer"
-                      className="w-12 h-12 rounded-lg object-contain bg-white border border-slate-200 shrink-0"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-slate-900 truncate">
-                        {skin.name}
-                      </p>
-                      <p className="text-[11px] text-slate-500 truncate">
-                        {skin.character} · {skin.theme}
-                      </p>
-                    </div>
-                    <span
-                      className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
-                        picked
-                          ? 'bg-purple-600 text-white'
-                          : 'bg-white border border-slate-300 text-transparent'
-                      }`}
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setShowPoolModal(false)}
-                className="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                disabled={draftPoolIds.length !== 4}
-                data-testid="save-crystal-pool-btn"
-                onClick={() => {
-                  onUpdateCrystalPool(draftPoolIds);
-                  setShowPoolModal(false);
-                }}
-                className={`rounded-xl px-5 py-2 text-xs font-bold transition-colors ${
-                  draftPoolIds.length === 4
-                    ? 'bg-slate-900 hover:bg-slate-800 text-white'
-                    : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                }`}
-              >
-                Lưu 4 Skin Pool ({draftPoolIds.length}/4)
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Rates Modal */}
       {showRatesModal && (
@@ -1076,7 +980,7 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
                   Nhựa & Nguyên Liệu Nâng Cấp Trang Bị · Rương Nhân Vật Tự Chọn
                 </p>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  Các lượt quay nhận Nhựa Cô Đọng Pha Lê, Lõi Tinh Luyện, Tinh Chất Mài Trang Bị, Bụi Sao Cường Hóa, hoặc Rương Nhân Vật Tự Chọn (Gris, Xaloben, Bertha, Sayuri).
+                  Các lượt quay nhận Nhựa Cô Đọng Pha Lê, Lõi Tinh Luyện, Tinh Chất Mài Trang Bị, Bụi Sao Cường Hóa, hoặc Rương Nhân Vật Tự Chọn ({chestCharacterNames.join(', ')}).
                 </p>
               </div>
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
@@ -1111,6 +1015,7 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
         open={chestModalOpen}
         chestCount={crystalChestCount}
         chestPicks={crystalChestPicks}
+        chestCharacterNames={chestCharacterNames}
         characters={characters}
         onPickCharacter={onOpenCrystalChest}
         onClose={() => setChestModalOpen(false)}

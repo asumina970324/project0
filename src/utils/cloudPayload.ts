@@ -751,6 +751,12 @@ export function buildUserGachaStateCloudPayload(
   const crystalPoolSkinIds = Array.isArray(state.crystalPoolSkinIds)
     ? state.crystalPoolSkinIds.slice(0, 12).map((id) => clampStr(id, 128))
     : [];
+  const crystalChestCharacters = Array.isArray(state.crystalChestCharacters)
+    ? state.crystalChestCharacters
+        .filter((n): n is string => typeof n === 'string' && n.trim().length > 0)
+        .slice(0, 8)
+        .map((n) => clampStr(n.trim(), 80))
+    : [];
   const crystalMaterials: Record<string, number> = {};
   if (state.crystalMaterials && typeof state.crystalMaterials === 'object') {
     for (const [k, v] of Object.entries(state.crystalMaterials).slice(0, 20)) {
@@ -786,6 +792,7 @@ export function buildUserGachaStateCloudPayload(
     crystalChestCount: Math.max(0, Math.floor(Number(state.crystalChestCount) || 0)),
     crystalChestPicks: chestPicks,
     crystalPoolSkinIds,
+    crystalChestCharacters,
     crystalMaterials,
   };
 }

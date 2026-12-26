@@ -93,6 +93,7 @@ test('firestore.rules enforces Eight Pillars and covers every blueprint collecti
     'crystalChestCount',
     'crystalChestPicks',
     'crystalPoolSkinIds',
+    'crystalChestCharacters',
     'crystalMaterials',
     'crystal',
   ]) {

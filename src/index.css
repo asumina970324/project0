@@ -267,6 +267,21 @@
   animation: crystal-float 5.2s ease-in-out infinite;
 }
 
+@keyframes crystal-spotlight-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-crystal-spotlight-in {
+  animation: crystal-spotlight-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-gacha-beam,
   .animate-gacha-ring,
@@ -283,7 +298,8 @@
   .animate-gacha-starburst-flash,
   .animate-gacha-skin-crest,
   .animate-gacha-prism,
-  .animate-crystal-float {
+  .animate-crystal-float,
+  .animate-crystal-spotlight-in {
     animation: none !important;
   }
 }

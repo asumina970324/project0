@@ -815,6 +815,9 @@
         "crystalPoolSkinIds": {
           "type": "array"
         },
+        "crystalChestCharacters": {
+          "type": "array"
+        },
         "crystalMaterials": {
           "type": "object"
         },

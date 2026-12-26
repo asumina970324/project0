@@ -19,6 +19,7 @@ import {
   hasAnyKitContent,
   resolveRecommendedWeaponsOrdered,
 } from '../utils/characterKit';
+import { getElementKitTheme } from '../utils/elementKitTheme';
 import {
   resolveCharacterDisplay,
   resolveCharacterPrimaryPortrait,
@@ -76,6 +77,7 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
   }, [availableTabs, activeKitTab]);
 
   const display = resolveCharacterDisplay(character);
+  const kitTheme = getElementKitTheme(display.elementKey);
 
   const orderedWeapons = useMemo(
     () => resolveRecommendedWeaponsOrdered(character, weapons, teams).items,
@@ -84,7 +86,7 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
 
   const getStatAccentClass = (label: string) => {
     const l = label.toLowerCase();
-    if (/bạo kích|crit/.test(l)) return 'text-violet-700';
+    if (/bạo kích|crit/.test(l)) return kitTheme.accentTextClass;
     if (/tấn công|atk/.test(l)) return 'text-amber-700';
     if (/break/.test(l)) return 'text-cyan-700';
     return 'text-slate-900';
@@ -95,14 +97,19 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
       {/* Compact Nanoka-inspired Kit Panel — Bright Gallery White Theme */}
       <section
         data-testid="char-kit-section"
+        data-element-theme={kitTheme.key}
         aria-label="Bộ Kỹ Năng và Thông Số Nhân Vật"
         className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-xs overflow-hidden"
       >
         {/* Top bar */}
-        <div className="px-5 sm:px-6 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-slate-50/90 via-white to-violet-50/40">
+        <div
+          className={`px-5 sm:px-6 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r ${kitTheme.headerGradient}`}
+        >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-violet-50 border border-violet-200/80 flex items-center justify-center shrink-0">
-              <Sparkles className="w-4 h-4 text-violet-600" />
+            <div
+              className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${kitTheme.iconBoxClass}`}
+            >
+              <Sparkles className={`w-4 h-4 ${kitTheme.iconColorClass}`} />
             </div>
             <div className="min-w-0">
               <h4 className="text-sm sm:text-base font-bold uppercase tracking-[0.12em] text-slate-900">
@@ -111,13 +118,15 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
               <p className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-medium">
                 <span className="text-amber-600 font-bold tabular-nums">{character.rarity}★</span>
                 <span>·</span>
-                <span>{display.elementMeta.label}</span>
+                <span className={`font-semibold ${kitTheme.accentTextClass}`}>
+                  {display.elementMeta.label}
+                </span>
                 <span>·</span>
                 <span>{display.combatRoleMeta.label}</span>
                 {character.versionAdded && (
                   <>
                     <span>·</span>
-                    <span className="tabular-nums font-semibold text-violet-600">
+                    <span className={`tabular-nums font-semibold ${kitTheme.accentStrongTextClass}`}>
                       v{character.versionAdded}
                     </span>
                   </>
@@ -131,7 +140,7 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
             onClick={() => onEditInAdmin(character.name)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors whitespace-nowrap shrink-0"
           >
-            <Edit3 className="w-3 h-3 text-violet-600" />
+            <Edit3 className={`w-3 h-3 ${kitTheme.iconColorClass}`} />
             <span>Chỉnh Kit ở Admin</span>
           </button>
         </div>
@@ -173,7 +182,7 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
                       {bonusStats.map((bs, idx) => (
                         <React.Fragment key={`${bs.label}-${idx}`}>
                           {idx > 0 && <span className="text-slate-300">·</span>}
-                          <span className="text-violet-700 tabular-nums font-bold">
+                          <span className={`${kitTheme.accentTextClass} tabular-nums font-bold`}>
                             {bs.value}{' '}
                             <span className="text-slate-700 font-medium">{bs.label}</span>
                           </span>
@@ -217,7 +226,7 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
                 {bonusStats.map((bs, idx) => (
                   <React.Fragment key={`${bs.label}-${idx}`}>
                     {idx > 0 && <span className="text-slate-300">·</span>}
-                    <span className="text-violet-700 font-bold tabular-nums">
+                    <span className={`${kitTheme.accentTextClass} font-bold tabular-nums`}>
                       {bs.value}{' '}
                       <span className="text-slate-700 font-medium">{bs.label}</span>
                     </span>
@@ -253,7 +262,7 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
                         <span>{tab.label}</span>
                         <span
                           className={`text-[10px] tabular-nums font-bold ${
-                            active ? 'text-violet-600' : 'text-slate-400'
+                            active ? kitTheme.accentStrongTextClass : 'text-slate-400'
                           }`}
                         >
                           {tab.count}
@@ -272,7 +281,7 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
                     {skills.map((skill, idx) => (
                       <div
                         key={skill.id || `${skill.name}-${idx}`}
-                        className={`rounded-xl border border-slate-200/90 bg-slate-50/55 p-4 flex flex-col justify-between gap-3 hover:bg-white hover:border-violet-200 transition-colors ${
+                        className={`rounded-xl border border-slate-200/90 bg-slate-50/55 p-4 flex flex-col justify-between gap-3 hover:bg-white ${kitTheme.hoverBorderClass} transition-colors ${
                           idx === skills.length - 1 && skills.length % 2 === 1
                             ? 'md:col-span-2'
                             : ''
@@ -281,7 +290,9 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
                         <div className="space-y-2">
                           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200/80 pb-2">
                             <div className="min-w-0">
-                              <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-violet-700">
+                              <span
+                                className={`block text-[10px] font-bold uppercase tracking-[0.12em] ${kitTheme.accentTextClass}`}
+                              >
                                 {skill.slot}
                               </span>
                               <h5 className="text-sm font-bold text-slate-900 leading-snug">
@@ -336,11 +347,13 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
                     {talents.map((talent, idx) => (
                       <div
                         key={talent.id || `${talent.name}-${idx}`}
-                        className="rounded-xl border border-slate-200/90 bg-slate-50/55 hover:bg-white hover:border-violet-200 transition-colors p-4 space-y-2"
+                        className={`rounded-xl border border-slate-200/90 bg-slate-50/55 hover:bg-white ${kitTheme.hoverBorderClass} transition-colors p-4 space-y-2`}
                       >
                         <div className="border-b border-slate-200/80 pb-2">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-violet-700">
+                            <span
+                              className={`text-[10px] font-bold uppercase tracking-[0.12em] ${kitTheme.accentTextClass}`}
+                            >
                               {talent.slot}
                             </span>
                             {talent.tags && talent.tags.length > 0 && (
@@ -370,9 +383,11 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
                     {eidolons.map((eid) => (
                       <div
                         key={eid.level}
-                        className="rounded-xl border border-slate-200/90 bg-slate-50/55 hover:bg-white hover:border-violet-200 transition-colors p-4 flex items-start gap-3.5"
+                        className={`rounded-xl border border-slate-200/90 bg-slate-50/55 hover:bg-white ${kitTheme.hoverBorderClass} transition-colors p-4 flex items-start gap-3.5`}
                       >
-                        <span className="text-lg font-extrabold text-violet-600 tabular-nums shrink-0 leading-none pt-0.5 w-8">
+                        <span
+                          className={`text-lg font-extrabold ${kitTheme.accentStrongTextClass} tabular-nums shrink-0 leading-none pt-0.5 w-8`}
+                        >
                           E{eid.level}
                         </span>
                         <div className="min-w-0 space-y-1">
@@ -401,7 +416,7 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h4 className="text-sm sm:text-base font-bold uppercase tracking-[0.14em] text-slate-900 flex items-center gap-2">
-              <Swords className="w-4 h-4 text-violet-600" />
+              <Swords className={`w-4 h-4 ${kitTheme.iconColorClass}`} />
               <span>Odoramenta Đề Xuất</span>
             </h4>
             <div className="flex items-center gap-2">
@@ -410,7 +425,7 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
                 onClick={() => onEditInAdmin(character.name)}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 whitespace-nowrap shrink-0"
               >
-                <Edit3 className="w-3 h-3 text-violet-600" />
+                <Edit3 className={`w-3 h-3 ${kitTheme.iconColorClass}`} />
                 Chọn ở Admin
               </button>
               {onOpenArmoryTab && (
@@ -440,7 +455,7 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
                     type="button"
                     data-testid={`char-weapon-card-${weapon.id}`}
                     onClick={() => onOpenWeaponInArmory?.(weapon.id)}
-                    className="group relative rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-50/70 to-white hover:from-violet-50/50 hover:to-white hover:border-violet-300 px-6 py-6 flex flex-col items-center justify-center gap-4 text-center transition-all shadow-xs"
+                    className={`group relative rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-50/70 to-white ${kitTheme.hoverCardBgClass} px-6 py-6 flex flex-col items-center justify-center gap-4 text-center transition-all shadow-xs`}
                   >
                     {/* Tilted double-layer card silhouette inspired by Nanoka Light Cone showcase */}
                     <div className="relative w-28 h-36 sm:w-32 sm:h-40 flex items-center justify-center my-1">
@@ -459,10 +474,10 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
 
                     <div className="space-y-1 max-w-full">
                       <p className="text-sm sm:text-[15px] font-semibold text-slate-900 truncate">
-                        <span className="text-violet-600 tabular-nums font-bold mr-1.5">
+                        <span className={`${kitTheme.accentStrongTextClass} tabular-nums font-bold mr-1.5`}>
                           {idx + 1}.
                         </span>
-                        <span className="group-hover:text-violet-700 transition-colors">
+                        <span className="group-hover:text-slate-950 transition-colors">
                           {weapon.name}
                         </span>
                       </p>
@@ -498,7 +513,7 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h4 className="text-sm sm:text-base font-bold uppercase tracking-[0.14em] text-slate-900 flex items-center gap-2">
-            <Users className="w-4 h-4 text-violet-600" />
+            <Users className={`w-4 h-4 ${kitTheme.iconColorClass}`} />
             <span>Đội Hình Đề Xuất{teams.length > 0 ? ` (${teams.length})` : ''}</span>
           </h4>
           <button
@@ -506,7 +521,7 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
             onClick={() => onEditInAdmin(character.name)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0"
           >
-            <Edit3 className="w-3 h-3 text-violet-600" />
+            <Edit3 className={`w-3 h-3 ${kitTheme.iconColorClass}`} />
             Chỉnh sửa đội hình
           </button>
         </div>
@@ -549,7 +564,7 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
                           {team.name}
                         </h5>
                         {team.archetype && (
-                          <span className="text-xs font-semibold text-violet-700">
+                          <span className={`text-xs font-semibold ${kitTheme.accentTextClass}`}>
                             · {team.archetype}
                           </span>
                         )}
@@ -579,7 +594,7 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
                           {sIdx > 0 && (
                             <div
                               aria-hidden="true"
-                              className="hidden sm:flex items-center justify-center h-20 text-violet-500 shrink-0 px-1"
+                              className={`hidden sm:flex items-center justify-center h-20 ${kitTheme.teamConnectorClass} shrink-0 px-1`}
                             >
                               <Plus className="w-5 h-5 stroke-[2.2]" />
                             </div>
@@ -601,7 +616,7 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
                                 className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-white ring-2 transition-transform duration-200 group-hover:scale-105 shadow-sm ${
                                   isSelf
                                     ? 'ring-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.22)]'
-                                    : 'ring-slate-300 group-hover:ring-violet-500'
+                                    : `ring-slate-300 ${kitTheme.ringHoverClass}`
                                 }`}
                               >
                                 {portrait ? (
@@ -636,7 +651,7 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
                               )}
 
                               <div className="text-center space-y-0.5 max-w-[130px]">
-                                <p className="text-xs font-bold text-slate-900 group-hover:text-violet-700 truncate">
+                                <p className="text-xs font-bold text-slate-900 truncate">
                                   {slot.characterName}
                                 </p>
                                 <p className="text-[11px] text-slate-500 truncate">
@@ -687,7 +702,7 @@ export const CharacterKitSection: React.FC<CharacterKitSectionProps> = ({
                                           ? ` (${alt.resolvedElement.label})`
                                           : ''
                                       }`}
-                                      className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden bg-white ring-1 ring-slate-300 hover:ring-violet-500 hover:scale-110 transition-all disabled:cursor-default shrink-0 shadow-xs"
+                                      className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden bg-white ring-1 ring-slate-300 ${kitTheme.ringHoverClass} hover:scale-110 transition-all disabled:cursor-default shrink-0 shadow-xs`}
                                     >
                                       {altPortrait ? (
                                         <img

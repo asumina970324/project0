@@ -22,10 +22,12 @@ import { resolveCharacterDisplay } from '../utils/elementMeta';
 import { isFreeSkin } from '../utils/gachaEngine';
 import { paginateItems } from '../utils/pagination';
 import {
-  collectSortedVersions,
+  collectMajorVersionGroups,
   groupSkinsByMode,
-  normalizeVersionLabel,
+  matchesVersionFilter,
+  normalizeVersionTag,
   SkinGroupMode,
+  UNSPECIFIED_VERSION_LABEL,
 } from '../utils/skinGrouping';
 import { CrystalBadge } from './CrystalBadge';
 import { CRYSTAL_PERMANENT_BANNER_ID } from './CrystalGachaPanel';
@@ -57,7 +59,8 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
   const [groupMode, setGroupMode] = useState<SkinGroupMode>('character');
   const [characterFilter, setCharacterFilter] = useState<string>('all');
   const [themeFilter, setThemeFilter] = useState<string>('all');
-  const [versionFilter, setVersionFilter] = useState<string>('all');
+  const [versionMajorFilter, setVersionMajorFilter] = useState<string>('all');
+  const [versionExactFilter, setVersionExactFilter] = useState<string>('all');
   const [tierFilter, setTierFilter] = useState<'all' | SkinTier>('all');
   const [typeFilter, setTypeFilter] = useState<'all' | SkinAcquisitionType>('all');
   const [query, setQuery] = useState('');
@@ -66,14 +69,24 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
 
   useEffect(() => {
     setCatalogPage(1);
-  }, [groupMode, characterFilter, themeFilter, versionFilter, tierFilter, typeFilter, query]);
+  }, [
+    groupMode,
+    characterFilter,
+    themeFilter,
+    versionMajorFilter,
+    versionExactFilter,
+    tierFilter,
+    typeFilter,
+    query,
+  ]);
 
   useEffect(() => {
     if (!initialCharacterFilter) return;
     setGroupMode('character');
     setCharacterFilter(initialCharacterFilter);
     setThemeFilter('all');
-    setVersionFilter('all');
+    setVersionMajorFilter('all');
+    setVersionExactFilter('all');
     onConsumeInitialCharacterFilter?.();
   }, [initialCharacterFilter, onConsumeInitialCharacterFilter]);
 
@@ -115,15 +128,43 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
     [skins]
   );
 
-  const versions = useMemo(() => collectSortedVersions(skins), [skins]);
+  const versionGroups = useMemo(() => collectMajorVersionGroups(skins), [skins]);
+  const hasUnspecifiedVersionSkins = useMemo(
+    () => skins.some((s) => !normalizeVersionTag(s.versionAdded)),
+    [skins]
+  );
+
+  const activeMajorVersions = useMemo(() => {
+    if (versionMajorFilter === 'all' || versionMajorFilter === '__unassigned__') {
+      return [];
+    }
+    return versionGroups.find((g) => g.major === versionMajorFilter)?.versions || [];
+  }, [versionGroups, versionMajorFilter]);
+
+  useEffect(() => {
+    if (versionMajorFilter === 'all') return;
+    if (versionMajorFilter === '__unassigned__' && !hasUnspecifiedVersionSkins) {
+      setVersionMajorFilter('all');
+      setVersionExactFilter('all');
+      return;
+    }
+    if (
+      versionMajorFilter !== '__unassigned__' &&
+      !versionGroups.some((g) => g.major === versionMajorFilter)
+    ) {
+      setVersionMajorFilter('all');
+      setVersionExactFilter('all');
+    }
+  }, [versionGroups, versionMajorFilter, hasUnspecifiedVersionSkins]);
 
   const filteredSkins = useMemo(() => {
     return skins.filter((skin) => {
       if (characterFilter !== 'all' && skin.character !== characterFilter) return false;
       if (themeFilter !== 'all' && skin.theme !== themeFilter) return false;
-      if (
-        versionFilter !== 'all' &&
-        normalizeVersionLabel(skin.versionAdded) !== versionFilter
+      if (versionMajorFilter === '__unassigned__') {
+        if (normalizeVersionTag(skin.versionAdded)) return false;
+      } else if (
+        !matchesVersionFilter(skin.versionAdded, versionMajorFilter, versionExactFilter)
       ) {
         return false;
       }
@@ -148,7 +189,16 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
       }
       return true;
     });
-  }, [skins, characterFilter, themeFilter, versionFilter, tierFilter, typeFilter, query]);
+  }, [
+    skins,
+    characterFilter,
+    themeFilter,
+    versionMajorFilter,
+    versionExactFilter,
+    tierFilter,
+    typeFilter,
+    query,
+  ]);
 
   const groupedSections = useMemo(
     () => groupSkinsByMode(filteredSkins, groupMode),
@@ -205,7 +255,8 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
                 onClick={() => {
                   setGroupMode('character');
                   setThemeFilter('all');
-                  setVersionFilter('all');
+                  setVersionMajorFilter('all');
+                  setVersionExactFilter('all');
                 }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                   groupMode === 'character'
@@ -221,7 +272,8 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
                 onClick={() => {
                   setGroupMode('theme');
                   setCharacterFilter('all');
-                  setVersionFilter('all');
+                  setVersionMajorFilter('all');
+                  setVersionExactFilter('all');
                 }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                   groupMode === 'theme'
@@ -254,7 +306,8 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
                 onClick={() => {
                   setGroupMode('flat');
                   setThemeFilter('all');
-                  setVersionFilter('all');
+                  setVersionMajorFilter('all');
+                  setVersionExactFilter('all');
                 }}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                   groupMode === 'flat'
@@ -319,36 +372,98 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
             </div>
           ) : groupMode === 'version' ? (
             <div
-              className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg"
+              className="flex flex-wrap items-center gap-1.5"
               role="group"
               aria-label="Lọc theo phiên bản ra mắt"
               data-testid="version-filter-bar"
             >
-              <button
-                type="button"
-                onClick={() => setVersionFilter('all')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                  versionFilter === 'all'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Tất cả phiên bản
-              </button>
-              {versions.map((ver) => (
+              <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
                 <button
-                  key={ver}
                   type="button"
-                  onClick={() => setVersionFilter(ver)}
-                  className={`px-3 py-1.5 text-xs font-mono font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                    versionFilter === ver
+                  onClick={() => {
+                    setVersionMajorFilter('all');
+                    setVersionExactFilter('all');
+                  }}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    versionMajorFilter === 'all'
                       ? 'bg-white text-slate-900 shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  {ver}
+                  Tất cả phiên bản
                 </button>
-              ))}
+                {versionGroups.map((group) => (
+                  <button
+                    key={group.major}
+                    type="button"
+                    data-testid={`skin-major-ver-${group.major}`}
+                    onClick={() => {
+                      setVersionMajorFilter(group.major);
+                      setVersionExactFilter('all');
+                    }}
+                    className={`px-2.5 py-1.5 text-xs font-mono font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                      versionMajorFilter === group.major
+                        ? 'bg-slate-900 text-amber-300 shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {group.major}
+                  </button>
+                ))}
+                {hasUnspecifiedVersionSkins && (
+                  <button
+                    type="button"
+                    data-testid="skin-major-ver-unassigned"
+                    onClick={() => {
+                      setVersionMajorFilter('__unassigned__');
+                      setVersionExactFilter('all');
+                    }}
+                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                      versionMajorFilter === '__unassigned__'
+                        ? 'bg-slate-900 text-amber-300 shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {UNSPECIFIED_VERSION_LABEL}
+                  </button>
+                )}
+              </div>
+
+              {versionMajorFilter !== 'all' &&
+                versionMajorFilter !== '__unassigned__' &&
+                activeMajorVersions.length > 0 && (
+                  <div
+                    data-testid="skin-exact-version-bar"
+                    className="flex flex-wrap items-center gap-1 p-1 bg-amber-50 border border-amber-200 rounded-lg"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setVersionExactFilter('all')}
+                      className={`px-2.5 py-1 text-[11px] font-semibold rounded transition-colors whitespace-nowrap ${
+                        versionExactFilter === 'all'
+                          ? 'bg-amber-500 text-slate-950'
+                          : 'text-amber-900 hover:bg-amber-100'
+                      }`}
+                    >
+                      Tất cả {versionMajorFilter}
+                    </button>
+                    {activeMajorVersions.map((ver) => (
+                      <button
+                        key={ver}
+                        type="button"
+                        data-testid={`skin-exact-ver-${ver}`}
+                        onClick={() => setVersionExactFilter(ver)}
+                        className={`px-2.5 py-1 text-[11px] font-mono font-bold rounded transition-colors whitespace-nowrap tabular-nums ${
+                          versionExactFilter === ver
+                            ? 'bg-slate-900 text-amber-300'
+                            : 'text-amber-900 hover:bg-amber-100'
+                        }`}
+                      >
+                        {ver}
+                      </button>
+                    ))}
+                  </div>
+                )}
             </div>
           ) : (
             <div
