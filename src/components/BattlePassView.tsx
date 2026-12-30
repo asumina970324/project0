@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronLeft,
@@ -90,6 +90,65 @@ const TIER_RANGES = Array.from({ length: 8 }, (_, idx) => ({
   label: `Lv ${idx * 10 + 1}–${idx * 10 + 10}`,
 }));
 
+const TRACK_COL_WIDTH = 88;
+const TRACK_COL_GAP = 8;
+const TRACK_COL_STEP = TRACK_COL_WIDTH + TRACK_COL_GAP;
+const MILESTONE_LEVELS = [30, 40, 50, 60, 70, 80];
+
+const BasicSupplyEmblem: React.FC = () => (
+  <svg
+    viewBox="0 0 56 64"
+    className="w-11 h-12 shrink-0 drop-shadow-[0_3px_6px_rgba(0,0,0,0.22)]"
+    aria-hidden="true"
+  >
+    <path
+      d="M28 2 52 11v21c0 15.5-10.2 24.9-24 30C14.2 56.9 4 47.5 4 32V11L28 2Z"
+      fill="#FFFFFF"
+      stroke="#CBD5E1"
+      strokeWidth="2"
+    />
+    <path
+      d="M28 6.5 47.5 13.8v18c0 12.6-8.2 20.4-19.5 24.8C16.7 52.2 8.5 44.4 8.5 31.8v-18L28 6.5Z"
+      fill="#18191D"
+    />
+    <path
+      d="M28 15c-8.3 0-14 6.2-14 14.3 0 8.3 5.8 14.3 14.3 14.3 7.8 0 13.1-5.1 13.7-12.3v-3.7H27.4v5.6h7.4c-.9 2.9-3.3 4.8-6.5 4.8-4.7 0-7.7-3.4-7.7-8.7 0-5.2 3-8.7 7.6-8.7 2.8 0 4.9 1.2 6.1 3.2l5.2-3.4C37.2 17.4 33.2 15 28 15Z"
+      fill="#F8FAFC"
+    />
+  </svg>
+);
+
+const PremiumSupplyEmblem: React.FC = () => (
+  <svg
+    viewBox="0 0 60 64"
+    className="w-11 h-12 shrink-0 drop-shadow-[0_3px_8px_rgba(0,0,0,0.3)]"
+    aria-hidden="true"
+  >
+    <polygon
+      points="30,2 56,17 56,47 30,62 4,47 4,17"
+      fill="#FFFFFF"
+      stroke="#CA8A04"
+      strokeWidth="1.5"
+    />
+    <polygon
+      points="30,7 51.5,19.5 51.5,44.5 30,57 8.5,44.5 8.5,19.5"
+      fill="#18191D"
+    />
+    <polygon
+      points="30,13.5 45.5,22.5 45.5,41.5 30,50.5 14.5,41.5 14.5,22.5"
+      fill="#F5EC2B"
+    />
+    <path
+      d="M21 25.5 30 20.3l9 5.2v13L30 43.7l-9-5.2v-13Z"
+      fill="#18191D"
+    />
+    <path
+      d="M26 28.5 30 26.2l4 2.3v5l-4 2.3-4-2.3v-5Z"
+      fill="#F5EC2B"
+    />
+  </svg>
+);
+
 function formatCompact(num: number): string {
   if (num >= 10000) return `${(num / 1000).toFixed(num % 1000 === 0 ? 0 : 1)}k`;
   return num.toLocaleString('vi-VN');
@@ -165,6 +224,15 @@ export const BattlePassView: React.FC<BattlePassViewProps> = ({
   const [tierIndex, setTierIndex] = useState(() =>
     Math.min(7, Math.max(0, Math.floor((progress.level - 1) / 10)))
   );
+  const [visibleStartLevel, setVisibleStartLevel] = useState(() => Math.max(1, progress.level));
+  const trackScrollRef = useRef<HTMLDivElement | null>(null);
+  const dragStateRef = useRef<{
+    active: boolean;
+    moved: boolean;
+    startX: number;
+    startScrollLeft: number;
+  }>({ active: false, moved: false, startX: 0, startScrollLeft: 0 });
+  const [isDraggingTrack, setIsDraggingTrack] = useState(false);
 
   const totals = useMemo(() => computeBattlePassTotals(season), [season]);
   const claimableCount = useMemo(
@@ -181,14 +249,83 @@ export const BattlePassView: React.FC<BattlePassViewProps> = ({
   const plusPrice = season.plusPriceNormalStones ?? BATTLE_PASS_DEFAULT_PLUS_PRICE;
   const plusBonusLevels = season.plusBonusLevels ?? BATTLE_PASS_DEFAULT_PLUS_BONUS_LEVELS;
 
-  const tierRange = TIER_RANGES[tierIndex] || TIER_RANGES[0];
-  const visibleSlots = useMemo(
-    () =>
-      season.levels.filter(
-        (slot) => slot.level >= tierRange.start && slot.level <= tierRange.end
-      ),
-    [season.levels, tierRange]
-  );
+  const scrollToLevel = (level: number, behavior: ScrollBehavior = 'smooth') => {
+    const el = trackScrollRef.current;
+    if (!el) return;
+    const clamped = Math.max(1, Math.min(BATTLE_PASS_MAX_LEVEL, level));
+    el.scrollTo({ left: (clamped - 1) * TRACK_COL_STEP, behavior });
+  };
+
+  useEffect(() => {
+    if (tab !== 'rewards') return;
+    const startIdx = Math.min(7, Math.max(0, Math.floor((progress.level - 1) / 10)));
+    setTierIndex(startIdx);
+    setVisibleStartLevel(Math.max(1, progress.level));
+    const el = trackScrollRef.current;
+    if (el && progress.level > 1) {
+      el.scrollLeft = Math.max(0, (progress.level - 1) * TRACK_COL_STEP);
+    }
+  }, [season.id, tab]);
+
+  const handleTrackScroll = () => {
+    const el = trackScrollRef.current;
+    if (!el) return;
+    const approxStart = Math.max(
+      1,
+      Math.min(BATTLE_PASS_MAX_LEVEL, Math.round(el.scrollLeft / TRACK_COL_STEP) + 1)
+    );
+    setVisibleStartLevel(approxStart);
+    const nextTier = Math.min(7, Math.max(0, Math.floor((approxStart - 1) / 10)));
+    setTierIndex((prev) => (prev === nextTier ? prev : nextTier));
+  };
+
+  const handleTrackPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = trackScrollRef.current;
+    if (!el || e.button !== 0) return;
+    dragStateRef.current = {
+      active: true,
+      moved: false,
+      startX: e.clientX,
+      startScrollLeft: el.scrollLeft,
+    };
+  };
+
+  const handleTrackPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragStateRef.current;
+    const el = trackScrollRef.current;
+    if (!drag.active || !el) return;
+    const dx = e.clientX - drag.startX;
+    if (!drag.moved && Math.abs(dx) > 6) {
+      drag.moved = true;
+      setIsDraggingTrack(true);
+    }
+    if (drag.moved) {
+      el.scrollLeft = drag.startScrollLeft - dx;
+    }
+  };
+
+  const handleTrackPointerEnd = () => {
+    if (!dragStateRef.current.active) return;
+    const wasMoved = dragStateRef.current.moved;
+    dragStateRef.current.active = false;
+    setIsDraggingTrack(false);
+    if (wasMoved) {
+      window.setTimeout(() => {
+        dragStateRef.current.moved = false;
+      }, 80);
+    }
+  };
+
+  const nextMilestoneSlot = useMemo(() => {
+    const anchor = Math.max(progress.level, visibleStartLevel);
+    const targetLevel =
+      MILESTONE_LEVELS.find((lv) => lv > anchor) ||
+      MILESTONE_LEVELS[MILESTONE_LEVELS.length - 1];
+    return (
+      season.levels.find((s) => s.level === targetLevel) ||
+      season.levels[season.levels.length - 1]
+    );
+  }, [season.levels, progress.level, visibleStartLevel]);
 
   const expPct =
     progress.level >= BATTLE_PASS_MAX_LEVEL
@@ -291,6 +428,7 @@ export const BattlePassView: React.FC<BattlePassViewProps> = ({
         type="button"
         data-testid={`bp-slot-${track}-${level}`}
         onClick={() => {
+          if (dragStateRef.current.moved) return;
           if (claimable) {
             onClaimSlot(season, level, track);
           } else if (track === 'paid' && !progress.unlocked) {
@@ -407,34 +545,21 @@ export const BattlePassView: React.FC<BattlePassViewProps> = ({
       data-testid="battle-pass-view"
       className="relative min-h-[calc(100vh-80px)] w-full overflow-x-clip bg-[#151518] text-zinc-900"
     >
-      {/* Tactical Light-Metallic Studio Stage (Arknights: Endfield inspired) */}
+      {/* Clean Light-Metallic Studio Background */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 85% 60% at 50% 24%, #F2F3F5 0%, #D5D7DC 42%, #3A3B40 82%, #131316 100%)',
+            'radial-gradient(ellipse 90% 65% at 50% 18%, #F3F4F6 0%, #D9DDE3 48%, #26272C 88%, #151619 100%)',
         }}
       />
-      {/* Architectural vertical light monoliths */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-12 h-[540px] flex justify-between px-4 md:px-10 opacity-70 overflow-hidden">
-        {[0.82, 0.65, 0.45, 0.25, 0.25, 0.45, 0.65, 0.82].map((op, i) => (
-          <div
-            key={i}
-            style={{ opacity: op }}
-            className={`w-[9%] h-full bg-gradient-to-b from-white via-[#ECEDF0] to-transparent shadow-[0_24px_60px_rgba(0,0,0,0.18)] ${
-              i < 4 ? '-skew-y-2' : 'skew-y-2'
-            } ${i === 3 || i === 4 ? 'mx-4' : ''}`}
-          />
-        ))}
-      </div>
-      {/* Subtle floor orbital rings */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[280px] opacity-25"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[220px] opacity-20"
         style={{
           background:
-            'radial-gradient(ellipse 65% 50% at 50% 100%, rgba(255,255,255,0.28) 0%, transparent 72%)',
+            'radial-gradient(ellipse 65% 50% at 50% 100%, rgba(255,255,255,0.22) 0%, transparent 72%)',
         }}
       />
 
@@ -634,7 +759,7 @@ export const BattlePassView: React.FC<BattlePassViewProps> = ({
                   className="inline-flex items-center gap-2 rounded-full bg-[#F5EC2B] hover:bg-yellow-300 px-4 py-1.5 text-xs font-extrabold text-zinc-950 shadow-[0_4px_14px_rgba(245,236,43,0.35)] transition-colors"
                 >
                   <img
-                    src="/assets/icons/stone_normal.png"
+                    src="/assets/icons/stone_star.png"
                     alt=""
                     className="w-4 h-4 object-contain"
                   />
@@ -795,7 +920,7 @@ export const BattlePassView: React.FC<BattlePassViewProps> = ({
               </div>
             </section>
 
-            {/* Tier Switcher Strip (Lv 1–10 ... Lv 71–80) */}
+            {/* Quick-Jump Tier Strip + Scroll Controls (All 80 levels continuous) */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 {TIER_RANGES.map((range) => {
@@ -805,21 +930,25 @@ export const BattlePassView: React.FC<BattlePassViewProps> = ({
                     <button
                       key={range.index}
                       type="button"
-                      onClick={() => setTierIndex(range.index)}
-                      className={`relative px-3.5 py-2 rounded-[6px] text-xs font-mono font-bold whitespace-nowrap transition-all border ${
+                      data-testid={`bp-jump-${range.start}`}
+                      onClick={() => {
+                        setTierIndex(range.index);
+                        scrollToLevel(range.start);
+                      }}
+                      className={`relative pl-3 pr-4 py-1.5 rounded-[6px] text-xs font-mono font-bold whitespace-nowrap transition-all border ${
                         active
                           ? 'bg-white text-zinc-950 border-zinc-900 shadow-sm'
-                          : 'bg-white/70 text-zinc-700 border-slate-300 hover:bg-white'
+                          : 'bg-white/75 text-zinc-700 border-slate-300 hover:bg-white'
                       }`}
                     >
                       {range.label}
                       {containsSkin && (
-                        <span className="ml-1.5 text-[10px] text-amber-600 font-extrabold">★</span>
+                        <span className="ml-1 text-[10px] text-amber-600 font-extrabold">★</span>
                       )}
                       {active && (
                         <span
                           aria-hidden
-                          className="absolute top-1 right-1 w-2 h-2 rotate-45 bg-[#F97316]"
+                          className="absolute top-1 right-1 w-1.5 h-1.5 rotate-45 bg-[#F97316]"
                         />
                       )}
                     </button>
@@ -827,91 +956,157 @@ export const BattlePassView: React.FC<BattlePassViewProps> = ({
                 })}
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="hidden sm:inline text-[11px] font-mono text-zinc-600">
+                  Vuốt ngang · Lv.1–80
+                </span>
                 <button
                   type="button"
-                  disabled={tierIndex === 0}
-                  onClick={() => setTierIndex((i) => Math.max(0, i - 1))}
-                  className="w-8 h-8 rounded-[6px] bg-white border border-slate-300 text-zinc-800 hover:bg-slate-100 disabled:opacity-40 flex items-center justify-center"
+                  aria-label="Cuộn trái"
+                  onClick={() => trackScrollRef.current?.scrollBy({ left: -TRACK_COL_STEP * 6, behavior: 'smooth' })}
+                  className="w-8 h-8 rounded-[6px] bg-white border border-slate-300 text-zinc-800 hover:bg-slate-100 flex items-center justify-center"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
-                  disabled={tierIndex === TIER_RANGES.length - 1}
-                  onClick={() => setTierIndex((i) => Math.min(7, i + 1))}
-                  className="w-8 h-8 rounded-[6px] bg-white border border-slate-300 text-zinc-800 hover:bg-slate-100 disabled:opacity-40 flex items-center justify-center"
+                  aria-label="Cuộn phải"
+                  onClick={() => trackScrollRef.current?.scrollBy({ left: TRACK_COL_STEP * 6, behavior: 'smooth' })}
+                  className="w-8 h-8 rounded-[6px] bg-white border border-slate-300 text-zinc-800 hover:bg-slate-100 flex items-center justify-center"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
-            {/* 80-Level Dual Track Board (Crisp White Item Tiles) */}
-            <section className="rounded-[8px] bg-[#ECEDF0]/95 border border-slate-300 shadow-[0_14px_34px_rgba(0,0,0,0.14)] p-3 md:p-4 overflow-x-auto">
-              <div className="min-w-[960px] grid grid-cols-[124px_repeat(10,minmax(0,1fr))] gap-2.5">
-                {/* Left Track Headers */}
-                <div className="flex flex-col gap-2.5">
-                  <div className="h-7 flex items-center px-2 text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500">
-                    Mốc Cấp
+            {/* Continuous Swipeable 80-Level Dual Track Board (Basic White/Silver + Premium Gold/Yellow) */}
+            <section className="rounded-[10px] bg-white/95 border border-slate-300 shadow-[0_14px_34px_rgba(0,0,0,0.16)] overflow-hidden flex items-stretch">
+              {/* Fixed Left Track Header Column (Emblems + Colored Strips) */}
+              <div className="w-[126px] sm:w-[138px] shrink-0 flex flex-col border-r border-slate-300/90 z-20 bg-white">
+                <div className="h-9 px-3 flex items-center text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-600 bg-[#F4F5F7] border-b border-slate-200">
+                  Mốc Cấp
+                </div>
+                {/* Basic / Free Header */}
+                <div className="h-[118px] px-2.5 py-2 flex flex-col items-center justify-center gap-1.5 text-center bg-gradient-to-b from-[#FFFFFF] via-[#F4F5F7] to-[#E5E7EB] border-b border-slate-300/80">
+                  <BasicSupplyEmblem />
+                  <div className="leading-tight">
+                    <span className="block text-xs font-extrabold text-zinc-950">Cơ Bản</span>
+                    <span className="block text-[10px] font-mono text-zinc-500">Miễn Phí</span>
                   </div>
-                  {/* Free Track Header */}
-                  <div className="h-[98px] rounded-[6px] bg-white border border-slate-300 px-3 py-2.5 flex flex-col justify-center gap-1 shadow-sm border-l-4 border-l-sky-500">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">
-                      Cơ Bản
-                    </span>
-                    <span className="text-sm font-extrabold text-zinc-950">
-                      Miễn Phí
-                    </span>
-                  </div>
-                  {/* Paid Track Header */}
-                  <div className="h-[98px] rounded-[6px] bg-[#1F2024] border border-zinc-900 px-3 py-2.5 flex flex-col justify-center gap-1 shadow-sm border-l-4 border-l-[#F5EC2B] text-white">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#F5EC2B]">
-                      Cao Cấp
-                    </span>
-                    <span className="text-sm font-extrabold">
-                      Hộp Tiếp Tế
-                    </span>
-                    {!progress.unlocked && (
+                </div>
+                {/* Premium / Paid Header */}
+                <div className="h-[118px] px-2.5 py-2 flex flex-col items-center justify-center gap-1 text-center bg-gradient-to-b from-[#F5EC2B] via-[#FACC15] to-[#EAB308] border-b border-amber-500/70">
+                  <PremiumSupplyEmblem />
+                  <div className="leading-tight">
+                    <span className="block text-xs font-extrabold text-zinc-950">Cao Cấp</span>
+                    {!progress.unlocked ? (
                       <button
                         type="button"
                         onClick={() => setShowPurchaseModal(true)}
-                        className="mt-1 text-[10px] font-bold text-left text-[#F5EC2B] hover:underline"
+                        className="text-[10px] font-bold text-zinc-900 hover:underline"
                       >
                         Mở khóa →
                       </button>
+                    ) : (
+                      <span className="block text-[10px] font-mono font-bold text-zinc-800">Đã mở</span>
                     )}
                   </div>
                 </div>
-
-                {/* 10 Level Columns */}
-                {visibleSlots.map((slot) => {
-                  const reached = progress.level >= slot.level;
-                  const isCurrent = progress.level === slot.level;
-                  return (
-                    <div key={slot.level} className="flex flex-col gap-2.5">
-                      <div
-                        className={`h-7 rounded-[4px] flex items-center justify-center font-mono text-xs font-extrabold tabular-nums transition-colors ${
-                          isCurrent
-                            ? 'bg-[#F5EC2B] text-zinc-950 shadow-sm'
-                            : reached
-                            ? 'bg-zinc-900 text-white'
-                            : 'bg-white/90 border border-slate-300 text-zinc-600'
-                        }`}
-                      >
-                        Lv.{slot.level}
-                      </div>
-                      {renderRewardTile(slot.level, 'free', slot.free, false)}
-                      {renderRewardTile(
-                        slot.level,
-                        'paid',
-                        slot.paid,
-                        Boolean(slot.isHighlight)
-                      )}
-                    </div>
-                  );
-                })}
               </div>
+
+              {/* Scrollable / Swipeable 80-Level Strip */}
+              <div
+                ref={trackScrollRef}
+                data-testid="bp-track-scroll"
+                onScroll={handleTrackScroll}
+                onPointerDown={handleTrackPointerDown}
+                onPointerMove={handleTrackPointerMove}
+                onPointerUp={handleTrackPointerEnd}
+                onPointerLeave={handleTrackPointerEnd}
+                onPointerCancel={handleTrackPointerEnd}
+                className={`flex-1 min-w-0 overflow-x-auto no-scrollbar select-none touch-pan-x ${
+                  isDraggingTrack ? 'cursor-grabbing' : 'cursor-grab'
+                }`}
+              >
+                <div className="w-max flex flex-col">
+                  {/* Level Numbers Header Band */}
+                  <div className="h-9 flex items-center gap-[8px] px-2 bg-[#F4F5F7] border-b border-slate-200">
+                    {season.levels.map((slot) => {
+                      const reached = progress.level >= slot.level;
+                      const isCurrent = progress.level === slot.level;
+                      const isMilestone = MILESTONE_LEVELS.includes(slot.level);
+                      return (
+                        <div
+                          key={slot.level}
+                          style={{ width: `${TRACK_COL_WIDTH}px` }}
+                          className={`h-6 shrink-0 rounded-[4px] flex items-center justify-center font-mono text-xs font-extrabold tabular-nums transition-colors ${
+                            isCurrent
+                              ? 'bg-[#F5EC2B] text-zinc-950 ring-1 ring-zinc-900'
+                              : isMilestone
+                              ? 'bg-zinc-900 text-[#F5EC2B]'
+                              : reached
+                              ? 'bg-zinc-800 text-white'
+                              : 'text-zinc-600'
+                          }`}
+                        >
+                          Lv.{slot.level}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Basic / Free Band (Clean White/Silver) */}
+                  <div className="h-[118px] flex items-center gap-[8px] px-2 bg-gradient-to-r from-[#F8F9FA] via-[#FFFFFF] to-[#ECEDF0] border-b border-slate-300/80">
+                    {season.levels.map((slot) => (
+                      <div
+                        key={`free-${slot.level}`}
+                        style={{ width: `${TRACK_COL_WIDTH}px` }}
+                        className="shrink-0"
+                      >
+                        {renderRewardTile(slot.level, 'free', slot.free, false)}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Premium / Paid Band (Vibrant Acid-Yellow / Gold) */}
+                  <div className="h-[118px] flex items-center gap-[8px] px-2 bg-gradient-to-r from-[#F5EC2B] via-[#FACC15] to-[#EAB308] border-b border-amber-500/70">
+                    {season.levels.map((slot) => (
+                      <div
+                        key={`paid-${slot.level}`}
+                        style={{ width: `${TRACK_COL_WIDTH}px` }}
+                        className="shrink-0"
+                      >
+                        {renderRewardTile(
+                          slot.level,
+                          'paid',
+                          slot.paid,
+                          Boolean(slot.isHighlight)
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Sticky Right Next-Milestone Column (like Lv.45 in Endfield ref) */}
+              {nextMilestoneSlot && (
+                <div className="hidden sm:flex w-[108px] shrink-0 flex-col border-l-2 border-zinc-900/20 bg-white z-20 shadow-[-6px_0_16px_rgba(0,0,0,0.08)]">
+                  <button
+                    type="button"
+                    onClick={() => scrollToLevel(nextMilestoneSlot.level)}
+                    title={`Tới mốc Lv.${nextMilestoneSlot.level}`}
+                    className="h-9 flex items-center justify-center font-mono text-xs font-black text-[#F5EC2B] bg-zinc-900 hover:bg-zinc-800 border-b border-zinc-900 transition-colors"
+                  >
+                    Lv.{nextMilestoneSlot.level}
+                  </button>
+                  <div className="h-[118px] px-2 flex items-center justify-center bg-[#F4F5F7] border-b border-slate-300/80">
+                    {renderRewardTile(nextMilestoneSlot.level, 'free', nextMilestoneSlot.free, false)}
+                  </div>
+                  <div className="h-[118px] px-2 flex items-center justify-center bg-gradient-to-b from-[#F5EC2B] to-[#EAB308] border-b border-amber-500/70">
+                    {renderRewardTile(nextMilestoneSlot.level, 'paid', nextMilestoneSlot.paid, true)}
+                  </div>
+                </div>
+              )}
             </section>
 
             {/* Bottom Action Bar matching image_8ba8ad5e.png */}
@@ -1327,9 +1522,15 @@ export const BattlePassView: React.FC<BattlePassViewProps> = ({
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div
-                              className="w-10 h-10 rounded-[6px] border border-slate-200 shrink-0"
+                              className="w-11 h-11 rounded-[6px] border border-slate-200 bg-white p-1 shrink-0 flex items-center justify-center relative overflow-hidden"
                               style={{ background: preset.glowCss }}
-                            />
+                            >
+                              <img
+                                src={BP_ICON_URLS.effect_pack}
+                                alt={fx.name}
+                                className="w-full h-full object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.2)]"
+                              />
+                            </div>
                             <div className="min-w-0">
                               <p className="text-xs font-extrabold text-zinc-950 truncate">{fx.name}</p>
                               <p className="text-[11px] text-zinc-500 truncate">
@@ -1456,8 +1657,10 @@ export const BattlePassView: React.FC<BattlePassViewProps> = ({
                   <h2 className="font-display text-lg font-extrabold tracking-wide">
                     Mở Khóa Hộp Tiếp Tế · Ver {season.versionRange}
                   </h2>
-                  <p className="text-xs text-zinc-300">
-                    Đá Thường hiện có: <strong className="text-[#F5EC2B] font-mono">{wallet.stoneNormal.toLocaleString('vi-VN')}</strong>
+                  <p className="text-xs text-zinc-300 inline-flex items-center gap-1.5">
+                    <span>Ngọc Đặc Biệt hiện có:</span>
+                    <img src="/assets/icons/stone_star.png" alt="" className="w-4 h-4 object-contain" />
+                    <strong className="text-[#F5EC2B] font-mono">{wallet.stoneStar.toLocaleString('vi-VN')}</strong>
                   </p>
                 </div>
               </div>
@@ -1491,7 +1694,7 @@ export const BattlePassView: React.FC<BattlePassViewProps> = ({
                       Hộp Tiếp Tế Cao Cấp
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-[3px] bg-lime-400/20 border border-lime-400/50 px-2 py-0.5 text-[11px] font-bold text-[#D9F99D]">
-                      Hoàn trả {totals.refundNormalStones} Đá (50%)
+                      Hoàn trả {totals.refundNormalStones} Đá Thường
                     </span>
                   </div>
                   <span className="text-xs font-mono text-zinc-200">
@@ -1552,10 +1755,10 @@ export const BattlePassView: React.FC<BattlePassViewProps> = ({
                       }}
                       className="flex-1 rounded-[4px] bg-[#F5EC2B] hover:bg-yellow-300 disabled:bg-zinc-400 disabled:text-zinc-700 text-zinc-950 px-3 py-2.5 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition-colors"
                     >
-                      <img src="/assets/icons/stone_normal.png" alt="" className="w-4 h-4 object-contain" />
+                      <img src="/assets/icons/stone_star.png" alt="" className="w-4 h-4 object-contain" />
                       {progress.unlocked
                         ? 'Đã Mở Khóa'
-                        : `${season.unlockPriceNormalStones.toLocaleString('vi-VN')} Đá`}
+                        : `${season.unlockPriceNormalStones.toLocaleString('vi-VN')} Ngọc`}
                     </button>
                   </div>
                 </div>
@@ -1648,10 +1851,10 @@ export const BattlePassView: React.FC<BattlePassViewProps> = ({
                       }}
                       className="flex-1 rounded-[4px] bg-[#E11D48] hover:bg-rose-500 disabled:bg-zinc-400 disabled:text-zinc-700 text-white px-3 py-2.5 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition-colors"
                     >
-                      <img src="/assets/icons/stone_normal.png" alt="" className="w-4 h-4 object-contain" />
+                      <img src="/assets/icons/stone_star.png" alt="" className="w-4 h-4 object-contain" />
                       {progress.unlocked
                         ? 'Đã Mở Khóa'
-                        : `${plusPrice.toLocaleString('vi-VN')} Đá`}
+                        : `${plusPrice.toLocaleString('vi-VN')} Ngọc`}
                     </button>
                   </div>
                 </div>

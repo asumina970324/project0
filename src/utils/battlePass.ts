@@ -14,8 +14,8 @@ import {
 } from '../types';
 
 export const BATTLE_PASS_MAX_LEVEL = 80;
-export const BATTLE_PASS_DEFAULT_PRICE = 1600;
-export const BATTLE_PASS_DEFAULT_PLUS_PRICE = 2400;
+export const BATTLE_PASS_DEFAULT_PRICE = 800;
+export const BATTLE_PASS_DEFAULT_PLUS_PRICE = 1200;
 export const BATTLE_PASS_DEFAULT_PLUS_BONUS_LEVELS = 10;
 export const BATTLE_PASS_DEFAULT_EXP_PER_LEVEL = 100;
 export const BATTLE_PASS_LEVEL_BUY_COST = 120;
@@ -34,7 +34,7 @@ export const BP_ICON_URLS: Record<BattlePassRewardKind, string> = {
   crystal_shards: '/assets/aistudio/image_c1f9a3a0.png',
   upgrade_core: '/assets/icons/gacha_badge.png',
   skin: '/assets/icons/ticket_skin_gacha.png',
-  effect_pack: '/assets/aistudio/image_a8617534.png',
+  effect_pack: '/assets/icons/item_effect_pack.png',
   odoramenta_chest: '/assets/icons/chest_weapon.png',
   weapon_chest_4: '/assets/icons/chest_weapon.png',
   weapon_chest_5: '/assets/icons/chest_weapon.png',
@@ -313,9 +313,9 @@ export function buildDefaultBattlePassLevels(
   const FREE_STANDARD_TICKET_LEVELS = new Set([15, 35, 55, 75]); // 4 exact
   const FREE_SKIN_TICKET_LEVELS: Record<number, number> = { 20: 1, 40: 1, 60: 1, 80: 2 };
 
-  const PAID_REFUND_STONE_LEVELS = new Set([8, 16, 24, 32, 48, 56, 64, 72]); // 8 × 100 = 800 exact
+  const PAID_REFUND_STONE_LEVELS = new Set([8, 16, 24, 32, 48, 56, 64, 72]); // 8 × 60 = 480 exact
   const PAID_LIMIT_TICKET_LEVELS = new Set([10, 22, 38, 46, 62, 78]); // 6 × 1 = 6 exact
-  const PAID_GEM_LEVELS = new Set([5, 14, 26, 36, 44, 54, 66, 76]); // 8 × 60 = 480 exact
+  const PAID_GEM_LEVELS = new Set([5, 14, 26, 36, 44, 54, 66, 76]); // 8 × 45 = 360 exact
   const PAID_SKIN_TICKET_LEVELS = new Set([20, 40, 60, 80]);
 
   const levels: BattlePassLevelSlot[] = [];
@@ -402,7 +402,7 @@ export function buildDefaultBattlePassLevels(
     } else if (PAID_REFUND_STONE_LEVELS.has(lv)) {
       paid = {
         kind: 'stone_normal',
-        amount: 100,
+        amount: 60,
         label: 'Hoàn Trả Đá Thường',
       };
       isHighlight = true;
@@ -416,7 +416,7 @@ export function buildDefaultBattlePassLevels(
     } else if (PAID_GEM_LEVELS.has(lv)) {
       paid = {
         kind: 'stone_star',
-        amount: 60,
+        amount: 45,
         label: 'Ngọc Đặc Biệt',
       };
     } else if (PAID_SKIN_TICKET_LEVELS.has(lv)) {
@@ -713,10 +713,10 @@ export function unlockBattlePassSeason(params: {
   if (current.unlocked) {
     return { ok: false, error: 'Hộp Tiếp Tế mùa này đã được mở khóa.', wallet: params.wallet, state: params.state };
   }
-  if (params.wallet.stoneNormal < price) {
+  if (params.wallet.stoneStar < price) {
     return {
       ok: false,
-      error: `Không đủ Đá Thường (cần ${price.toLocaleString('vi-VN')}).`,
+      error: `Không đủ Ngọc Đặc Biệt (cần ${price.toLocaleString('vi-VN')}).`,
       wallet: params.wallet,
       state: params.state,
     };
@@ -744,7 +744,8 @@ export function unlockBattlePassSeason(params: {
     ok: true,
     wallet: {
       ...params.wallet,
-      stoneNormal: params.wallet.stoneNormal - price + instantStoneBonus,
+      stoneStar: params.wallet.stoneStar - price,
+      stoneNormal: params.wallet.stoneNormal + instantStoneBonus,
     },
     state: {
       progressBySeason: {
@@ -1245,27 +1246,50 @@ export function sanitizeBattlePassSeasons(
         s.levels.length === BATTLE_PASS_MAX_LEVEL &&
         s.levels[0]?.paid?.kind === 'skin' &&
         !s.levels.some((slot) => slot.paid.kind === 'weapon_chest_4' || slot.paid.kind === 'weapon_chest_5');
-      const levels =
+      let levels =
         Array.isArray(s.levels) && s.levels.length === BATTLE_PASS_MAX_LEVEL && !lv1IsLegacySkin
           ? s.levels
           : buildDefaultBattlePassLevels(featuredSkinId, fx, s.odoramentaChestTitle || 'Rương Vũ Khí Tự Chọn');
+      const refundSum = levels.reduce(
+        (acc, slot) => acc + (slot.paid.kind === 'stone_normal' ? slot.paid.amount : 0),
+        0
+      );
+      const gemSum = levels.reduce(
+        (acc, slot) => acc + (slot.paid.kind === 'stone_star' ? slot.paid.amount : 0),
+        0
+      );
+      if (refundSum === 800 && gemSum === 480) {
+        levels = levels.map((slot) => {
+          if (slot.paid.kind === 'stone_normal' && slot.paid.amount === 100) {
+            return { ...slot, paid: { ...slot.paid, amount: 60 } };
+          }
+          if (slot.paid.kind === 'stone_star' && slot.paid.amount === 60) {
+            return { ...slot, paid: { ...slot.paid, amount: 45 } };
+          }
+          return slot;
+        });
+      }
       const missions =
         Array.isArray(s.missions) && s.missions.length > 0
           ? s.missions
           : DEFAULT_BP_MISSIONS.map((m) => ({ ...m }));
+      const rawPrice =
+        typeof s.unlockPriceNormalStones === 'number' && s.unlockPriceNormalStones >= 0
+          ? Math.floor(s.unlockPriceNormalStones)
+          : BATTLE_PASS_DEFAULT_PRICE;
+      const rawPlusPrice =
+        typeof s.plusPriceNormalStones === 'number' && s.plusPriceNormalStones >= 0
+          ? Math.floor(s.plusPriceNormalStones)
+          : BATTLE_PASS_DEFAULT_PLUS_PRICE;
       return {
         ...s,
         seasonNumber,
         versionRange,
         durationNote: s.durationNote || `Phiên bản ${versionRange}`,
         unlockPriceNormalStones:
-          typeof s.unlockPriceNormalStones === 'number' && s.unlockPriceNormalStones >= 0
-            ? Math.floor(s.unlockPriceNormalStones)
-            : BATTLE_PASS_DEFAULT_PRICE,
+          rawPrice === 1600 ? BATTLE_PASS_DEFAULT_PRICE : rawPrice,
         plusPriceNormalStones:
-          typeof s.plusPriceNormalStones === 'number' && s.plusPriceNormalStones >= 0
-            ? Math.floor(s.plusPriceNormalStones)
-            : BATTLE_PASS_DEFAULT_PLUS_PRICE,
+          rawPlusPrice === 2400 ? BATTLE_PASS_DEFAULT_PLUS_PRICE : rawPlusPrice,
         plusBonusLevels:
           typeof s.plusBonusLevels === 'number' && s.plusBonusLevels >= 0
             ? Math.floor(s.plusBonusLevels)

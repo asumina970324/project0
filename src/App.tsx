@@ -3779,90 +3779,91 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#F2F4F8] text-slate-900">
       {/* HSR-Inspired Left Vertical Navigation Rail (Desktop) */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-slate-950 text-white border-r border-slate-800/80 justify-between sticky top-0 h-screen">
-        <div>
-          <div className="px-6 py-6 border-b border-white/10">
-            <button
-              type="button"
-              onClick={() => setActiveTab('recommended')}
-              className="text-left"
-            >
-              <span className="font-display text-2xl font-bold tracking-tight text-white block">
-                Aurelle Atelier
-              </span>
-              <span className="text-xs text-slate-400 mt-0.5 block">
-                Cửa Hàng & Gacha Trang Phục
-              </span>
-            </button>
-          </div>
-
-          <nav aria-label="Điều hướng chính" className="p-3 space-y-1.5 mt-2">
-            {SIDEBAR_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-left transition-all ${
-                    active
-                      ? 'bg-gradient-to-r from-amber-400 to-amber-300 text-slate-950 shadow-md'
-                      : 'text-slate-300 hover:bg-white/8 hover:text-white'
-                  }`}
-                >
-                  <div
-                    className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
-                      active ? 'bg-slate-950/15' : 'bg-white/8'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="block text-sm font-bold leading-tight truncate">
-                        {item.label}
-                      </span>
-                      {item.id === 'admin' && isOwnerOrAdmin && pendingSubmissionsCount > 0 && (
-                        <span
-                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold shrink-0 ${
-                            active
-                              ? 'bg-slate-950 text-amber-300'
-                              : 'bg-amber-400 text-slate-950'
-                          }`}
-                        >
-                          {pendingSubmissionsCount}
-                        </span>
-                      )}
-                      {item.id === 'admin' &&
-                        (!isOwnerOrAdmin || pendingSubmissionsCount === 0) &&
-                        localPendingDiffs &&
-                        localPendingDiffs.totalCount > 0 && (
-                          <span className="rounded-md bg-rose-500 text-white px-1.5 py-0.5 text-[10px] font-mono font-bold shrink-0">
-                            {localPendingDiffs.totalCount}
-                          </span>
-                        )}
-                    </div>
-                    <span
-                      className={`block text-[11px] truncate mt-0.5 ${
-                        active ? 'text-slate-800' : 'text-slate-400'
-                      }`}
-                    >
-                      {item.sublabel}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </nav>
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-slate-950 text-white border-r border-slate-800/80 sticky top-0 h-screen overflow-hidden">
+        <div className="px-5 py-4 border-b border-white/10 shrink-0">
+          <button
+            type="button"
+            onClick={() => setActiveTab('recommended')}
+            className="text-left"
+          >
+            <span className="font-display text-2xl font-bold tracking-tight text-white block leading-tight">
+              Aurelle Atelier
+            </span>
+            <span className="text-[11px] text-slate-400 mt-0.5 block">
+              Cửa Hàng & Gacha Trang Phục
+            </span>
+          </button>
         </div>
 
-        <div className="p-4 border-t border-white/10">
+        <nav
+          aria-label="Điều hướng chính"
+          className="flex-1 min-h-0 overflow-y-auto px-3 py-2.5 space-y-1 no-scrollbar"
+        >
+          {SIDEBAR_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-left transition-all ${
+                  active
+                    ? 'bg-gradient-to-r from-amber-400 to-amber-300 text-slate-950 shadow-md'
+                    : 'text-slate-300 hover:bg-white/8 hover:text-white'
+                }`}
+              >
+                <div
+                  className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                    active ? 'bg-slate-950/15' : 'bg-white/8'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="block text-[13px] font-bold leading-tight truncate">
+                      {item.label}
+                    </span>
+                    {item.id === 'admin' && isOwnerOrAdmin && pendingSubmissionsCount > 0 && (
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold shrink-0 ${
+                          active
+                            ? 'bg-slate-950 text-amber-300'
+                            : 'bg-amber-400 text-slate-950'
+                        }`}
+                      >
+                        {pendingSubmissionsCount}
+                      </span>
+                    )}
+                    {item.id === 'admin' &&
+                      (!isOwnerOrAdmin || pendingSubmissionsCount === 0) &&
+                      localPendingDiffs &&
+                      localPendingDiffs.totalCount > 0 && (
+                        <span className="rounded-md bg-rose-500 text-white px-1.5 py-0.5 text-[10px] font-mono font-bold shrink-0">
+                          {localPendingDiffs.totalCount}
+                        </span>
+                      )}
+                  </div>
+                  <span
+                    className={`block text-[10.5px] leading-tight truncate mt-0.5 ${
+                      active ? 'text-slate-800' : 'text-slate-400'
+                    }`}
+                  >
+                    {item.sublabel}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="p-3 border-t border-white/10 shrink-0">
           <button
             type="button"
             onClick={toggleMute}
             aria-label={muted ? 'Bật âm thanh gacha' : 'Tắt âm thanh gacha'}
-            className="w-full flex items-center justify-between gap-2 rounded-xl bg-white/8 hover:bg-white/12 px-4 py-2.5 text-xs font-semibold text-slate-200 transition-colors"
+            className="w-full flex items-center justify-between gap-2 rounded-xl bg-white/8 hover:bg-white/12 px-3.5 py-2 text-xs font-semibold text-slate-200 transition-colors"
           >
             <span className="flex items-center gap-2">
               {muted ? (

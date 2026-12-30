@@ -496,8 +496,9 @@ export const AdminBattlePassEditor: React.FC<AdminBattlePassEditorProps> = ({
             </label>
 
             <label className="space-y-1">
-              <span className="text-xs font-semibold text-slate-600">
-                Giá Gói Cao Cấp (Đá Thường)
+              <span className="text-xs font-semibold text-slate-600 inline-flex items-center gap-1.5">
+                <img src="/assets/icons/stone_star.png" alt="" className="w-4 h-4 object-contain" />
+                Giá Gói Cao Cấp (Ngọc Đặc Biệt)
               </span>
               <input
                 type="number"
@@ -512,8 +513,9 @@ export const AdminBattlePassEditor: React.FC<AdminBattlePassEditorProps> = ({
             </label>
 
             <label className="space-y-1">
-              <span className="text-xs font-semibold text-rose-700">
-                Giá Gói Plus (Đá Thường)
+              <span className="text-xs font-semibold text-rose-700 inline-flex items-center gap-1.5">
+                <img src="/assets/icons/stone_star.png" alt="" className="w-4 h-4 object-contain" />
+                Giá Gói Plus (Ngọc Đặc Biệt)
               </span>
               <input
                 type="number"

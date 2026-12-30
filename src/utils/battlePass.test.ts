@@ -20,6 +20,7 @@ import {
   openResourceChest,
   openWeaponChest,
   removeEffectFromSkin,
+  sanitizeBattlePassSeasons,
   unlockBattlePassSeason,
 } from './battlePass';
 import { Wallet } from '../types';
@@ -42,13 +43,14 @@ test('default Battle Pass season matches exact 80-level reward specification wit
   const season = createDefaultBattlePassSeason('skin-featured-1', 1, '1.0 – 1.1');
   const totals = computeBattlePassTotals(season);
 
-  assert.equal(season.unlockPriceNormalStones, 1600);
+  assert.equal(season.unlockPriceNormalStones, 800);
+  assert.equal(season.plusPriceNormalStones, 1200);
   assert.equal(season.plusPriceNormalStones, BATTLE_PASS_DEFAULT_PLUS_PRICE);
   assert.equal(season.plusBonusLevels, BATTLE_PASS_DEFAULT_PLUS_BONUS_LEVELS);
   assert.equal(season.versionRange, '1.0 – 1.1');
   assert.equal(totals.totalLevels, BATTLE_PASS_MAX_LEVEL);
-  assert.equal(totals.refundNormalStones, 800);
-  assert.equal(totals.paidGems, 480);
+  assert.equal(totals.refundNormalStones, 480);
+  assert.equal(totals.paidGems, 360);
   assert.equal(totals.freeStandardTickets, 4);
   assert.equal(totals.paidLimitTickets, 6);
   assert.equal(totals.skinCount, 1);
@@ -80,12 +82,13 @@ test('computeNextVersionRange advances by 2 versions per season', () => {
 
 test('unlocking, leveling to 80, and claiming all rewards grants exact totals and isolates character orb tickets into inventory', () => {
   const season = createDefaultBattlePassSeason('skin-bp-1', 1, '1.0 – 1.1');
-  const startWallet = makeWallet({ stoneNormal: 2000, ticketLimit: 5, ticketNormal: 2 });
+  const startWallet = makeWallet({ stoneNormal: 500, stoneStar: 1000, ticketLimit: 5, ticketNormal: 2 });
   let state = createDefaultBattlePassUserState();
 
   const unlocked = unlockBattlePassSeason({ season, wallet: startWallet, state });
   assert.equal(unlocked.ok, true);
-  assert.equal(unlocked.wallet.stoneNormal, 2000 - BATTLE_PASS_DEFAULT_PRICE);
+  assert.equal(unlocked.wallet.stoneStar, 1000 - BATTLE_PASS_DEFAULT_PRICE);
+  assert.equal(unlocked.wallet.stoneNormal, 500);
 
   // Reach Lv 80 via EXP
   const prog = unlocked.state.progressBySeason[season.id];
@@ -103,10 +106,10 @@ test('unlocking, leveling to 80, and claiming all rewards grants exact totals an
     state,
   });
 
-  // Refund 800 Đá Thường back into wallet (2000 - 1600 + 800 = 1200)
-  assert.equal(claimed.wallet.stoneNormal, 1200);
-  // 480 Ngọc (stoneStar)
-  assert.equal(claimed.wallet.stoneStar, 480);
+  // Refund 480 Đá Thường into wallet (500 + 480 = 980)
+  assert.equal(claimed.wallet.stoneNormal, 980);
+  // 360 Ngọc (stoneStar) added back on top of remaining 200 (200 + 360 = 560)
+  assert.equal(claimed.wallet.stoneStar, 560);
   // Orb tickets stay strictly inside BP inventory (not mixed with skin gacha wallet tickets)
   assert.equal(claimed.state.inventory.standardTickets, 4);
   assert.equal(claimed.state.inventory.limitedTickets, 6);
@@ -122,9 +125,9 @@ test('unlocking, leveling to 80, and claiming all rewards grants exact totals an
   assert.equal(claimed.state.inventory.odoramentaChests, 0);
 });
 
-test('Plus unlock grants bonus levels, instant resource chest, and +200 normal stones', () => {
+test('Plus unlock deducts star gems and grants bonus levels, instant resource chest, and +200 normal stones', () => {
   const season = createDefaultBattlePassSeason('skin-bp-1', 1, '1.0 – 1.1');
-  const startWallet = makeWallet({ stoneNormal: 3000 });
+  const startWallet = makeWallet({ stoneNormal: 300, stoneStar: 1500 });
   const state = createDefaultBattlePassUserState();
 
   const plusUnlocked = unlockBattlePassSeason({
@@ -134,13 +137,39 @@ test('Plus unlock grants bonus levels, instant resource chest, and +200 normal s
     tier: 'plus',
   });
   assert.equal(plusUnlocked.ok, true);
-  assert.equal(plusUnlocked.wallet.stoneNormal, 3000 - BATTLE_PASS_DEFAULT_PLUS_PRICE + 200);
+  assert.equal(plusUnlocked.wallet.stoneStar, 1500 - BATTLE_PASS_DEFAULT_PLUS_PRICE);
+  assert.equal(plusUnlocked.wallet.stoneNormal, 500);
   assert.equal(plusUnlocked.state.progressBySeason[season.id].unlocked, true);
   assert.equal(
     plusUnlocked.state.progressBySeason[season.id].level,
     1 + BATTLE_PASS_DEFAULT_PLUS_BONUS_LEVELS
   );
   assert.equal(plusUnlocked.state.inventory.resourceChests, 1);
+});
+
+test('sanitizeBattlePassSeasons migrates legacy 1600/2400 prices and 800/480 tracks', () => {
+  const base = createDefaultBattlePassSeason('skin-bp-1', 1, '1.0 – 1.1');
+  const legacy = {
+    ...base,
+    unlockPriceNormalStones: 1600,
+    plusPriceNormalStones: 2400,
+    levels: base.levels.map((slot) => {
+      if (slot.paid.kind === 'stone_normal' && slot.paid.amount === 60) {
+        return { ...slot, paid: { ...slot.paid, amount: 100 } };
+      }
+      if (slot.paid.kind === 'stone_star' && slot.paid.amount === 45) {
+        return { ...slot, paid: { ...slot.paid, amount: 60 } };
+      }
+      return slot;
+    }),
+  };
+
+  const [migrated] = sanitizeBattlePassSeasons([legacy]);
+  const totals = computeBattlePassTotals(migrated);
+  assert.equal(migrated.unlockPriceNormalStones, 800);
+  assert.equal(migrated.plusPriceNormalStones, 1200);
+  assert.equal(totals.refundNormalStones, 480);
+  assert.equal(totals.paidGems, 360);
 });
 
 test('cannot claim paid reward while locked or double-claim rewards', () => {
