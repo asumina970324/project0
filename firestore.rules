@@ -199,7 +199,7 @@ service cloud.firestore {
         && data.priceCurrency in ['stone_normal', 'stone_star', 'ticket_normal', 'ticket_limit', 'gacha_points', 'stone_purple', 'crystal_gem', 'crystal_shards']
         && isOptionalNumber(data, 'gachaPointCost', 0)
         && isOptionalString(data, 'bannerId', 128)
-        && (!('specialTag' in data) || data.specialTag == null || data.specialTag in ['crystal'])
+        && (!('specialTag' in data) || data.specialTag == null || data.specialTag in ['crystal', 'battle_pass'])
         && isOptionalNumber(data, 'crystalGemCost', 1)
         && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 850000
         && isOptionalString(data, 'splashUrl', 850000)
@@ -485,6 +485,61 @@ service cloud.firestore {
         && (!('crystalMaterials' in data) || data.crystalMaterials == null || (data.crystalMaterials is map && data.crystalMaterials.size() <= 20))
         && data.updatedAt is timestamp;
     }
+
+    function isValidBattlePassSeason(data, workspaceId, passId) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'title', 'versionRange', 'seasonNumber',
+          'unlockPriceNormalStones', 'expPerLevel', 'featuredSkinId',
+          'effectPack', 'odoramentaChestTitle', 'levels', 'missions',
+          'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'title', 'subtitle', 'versionRange', 'seasonNumber',
+          'durationNote', 'unlockPriceNormalStones', 'plusPriceNormalStones', 'plusBonusLevels',
+          'expPerLevel', 'featuredSkinId',
+          'featuredHeroImageUrl', 'accentFrom', 'accentTo', 'effectPack',
+          'odoramentaChestTitle', 'odoramentaPoolWeaponIds',
+          'weaponChest4PoolIds', 'weaponChest5PoolIds', 'characterChestPoolNames',
+          'levels', 'missions',
+          'isActive', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == passId && isValidId(data.id)
+        && data.workspaceId is string && data.workspaceId == workspaceId && isValidId(data.workspaceId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && isOptionalString(data, 'subtitle', 360)
+        && data.versionRange is string && data.versionRange.size() >= 1 && data.versionRange.size() <= 60
+        && data.seasonNumber is number && data.seasonNumber >= 1
+        && isOptionalString(data, 'durationNote', 120)
+        && data.unlockPriceNormalStones is number && data.unlockPriceNormalStones >= 0
+        && isOptionalNumber(data, 'plusPriceNormalStones', 0)
+        && isOptionalNumber(data, 'plusBonusLevels', 0)
+        && data.expPerLevel is number && data.expPerLevel >= 1
+        && data.featuredSkinId is string && data.featuredSkinId.size() <= 128
+        && isOptionalString(data, 'featuredHeroImageUrl', 850000)
+        && isOptionalString(data, 'accentFrom', 32)
+        && isOptionalString(data, 'accentTo', 32)
+        && data.effectPack is map && data.effectPack.keys().hasOnly(['id', 'name', 'description', 'auraStyle', 'accentHex', 'previewImageUrl'])
+        && data.odoramentaChestTitle is string && data.odoramentaChestTitle.size() >= 1 && data.odoramentaChestTitle.size() <= 120
+        && (!('odoramentaPoolWeaponIds' in data) || data.odoramentaPoolWeaponIds == null || isValidStringList(data.odoramentaPoolWeaponIds, 200))
+        && (!('weaponChest4PoolIds' in data) || data.weaponChest4PoolIds == null || isValidStringList(data.weaponChest4PoolIds, 20))
+        && (!('weaponChest5PoolIds' in data) || data.weaponChest5PoolIds == null || isValidStringList(data.weaponChest5PoolIds, 20))
+        && (!('characterChestPoolNames' in data) || data.characterChestPoolNames == null || isValidStringList(data.characterChestPoolNames, 200))
+        && data.levels is list && data.levels.size() <= 80 && (data.levels.size() == 0 || data.levels[0] is map)
+        && data.missions is list && data.missions.size() <= 30 && (data.missions.size() == 0 || data.missions[0] is map)
+        && (!('isActive' in data) || data.isActive == null || data.isActive is bool)
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid && data.updatedByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserBattlePassState(data) {
+      return data.keys().hasAll(['progressBySeason', 'inventory', 'updatedAt'])
+        && data.keys().hasOnly(['progressBySeason', 'inventory', 'updatedAt'])
+        && data.progressBySeason is map && data.progressBySeason.size() <= 40
+        && data.inventory is map && data.inventory.keys().size() <= 20
+        && data.updatedAt is timestamp;
+    }
+
 
     // 4. Collection Rules
     match /admins/{adminUid} {
@@ -947,6 +1002,46 @@ service cloud.firestore {
             (existing().authorUid == request.auth.uid && existing().status != 'approved')
           );
       }
+      match /battlePasses/{passId} {
+        allow get: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(passId)
+          && isWorkspaceContributor(workspaceId);
+
+        allow list: if isVerifiedSignedIn()
+          && resource.data.workspaceId == workspaceId
+          && isWorkspaceContributor(workspaceId);
+
+        allow create: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(passId)
+          && isValidBattlePassSeason(incoming(), workspaceId, passId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceDirectEditor(workspaceId);
+
+        allow update: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(passId)
+          && isValidBattlePassSeason(incoming(), workspaceId, passId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'subtitle', 'versionRange', 'seasonNumber', 'durationNote',
+            'unlockPriceNormalStones', 'expPerLevel', 'featuredSkinId',
+            'featuredHeroImageUrl', 'accentFrom', 'accentTo', 'effectPack',
+            'odoramentaChestTitle', 'odoramentaPoolWeaponIds', 'levels',
+            'missions', 'isActive', 'updatedByUid', 'updatedAt'
+          ])
+          && isWorkspaceDirectEditor(workspaceId);
+
+        allow delete: if isVerifiedSignedIn()
+          && isValidId(workspaceId)
+          && isValidId(passId)
+          && isWorkspaceDirectEditor(workspaceId);
+      }
     }
 
     match /users/{userId}/private/{docId} {
@@ -960,23 +1055,36 @@ service cloud.firestore {
       allow create: if isVerifiedSignedIn()
         && isValidId(userId)
         && isValidId(docId)
-        && docId == 'gachaState'
         && request.auth.uid == userId
-        && isValidUserGachaState(incoming())
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (
+          (docId == 'gachaState' && isValidUserGachaState(incoming())) ||
+          (docId == 'battlePassState' && isValidUserBattlePassState(incoming()))
+        );
 
       allow update: if isVerifiedSignedIn()
         && isValidId(userId)
         && isValidId(docId)
-        && docId == 'gachaState'
         && request.auth.uid == userId
-        && isValidUserGachaState(incoming())
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'wallet', 'ownedSkinIds', 'totalRolls', 'pity4', 'pity5',
-          'claimedMilestones', 'boxPurchaseCounts', 'crystalPity', 'crystalTotalRolls',
-          'crystalChestCount', 'crystalChestPicks', 'crystalPoolSkinIds', 'crystalChestCharacters', 'crystalMaterials', 'updatedAt'
-        ]);
+        && (
+          (
+            docId == 'gachaState'
+            && isValidUserGachaState(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'wallet', 'ownedSkinIds', 'totalRolls', 'pity4', 'pity5',
+              'claimedMilestones', 'boxPurchaseCounts', 'crystalPity', 'crystalTotalRolls',
+              'crystalChestCount', 'crystalChestPicks', 'crystalPoolSkinIds', 'crystalChestCharacters', 'crystalMaterials', 'updatedAt'
+            ])
+          ) ||
+          (
+            docId == 'battlePassState'
+            && isValidUserBattlePassState(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'progressBySeason', 'inventory', 'updatedAt'
+            ])
+          )
+        );
 
       allow delete: if isVerifiedSignedIn()
         && isValidId(userId)

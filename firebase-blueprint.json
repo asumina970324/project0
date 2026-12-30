@@ -882,6 +882,47 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "workspaceId", "arcId", "kind", "title", "summary", "order", "updatedAtMs", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "BattlePassSeason": {
+      "title": "BattlePassSeason",
+      "description": "Shared 80-level Battle Pass (Hộp Tiếp Tế) season configuration spanning 2 game versions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "subtitle": { "type": "string", "maxLength": 360 },
+        "versionRange": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "seasonNumber": { "type": "number" },
+        "durationNote": { "type": "string", "maxLength": 120 },
+        "unlockPriceNormalStones": { "type": "number" },
+        "expPerLevel": { "type": "number" },
+        "featuredSkinId": { "type": "string", "maxLength": 128 },
+        "featuredHeroImageUrl": { "type": "string", "maxLength": 850000 },
+        "accentFrom": { "type": "string", "maxLength": 32 },
+        "accentTo": { "type": "string", "maxLength": 32 },
+        "effectPack": { "type": "object" },
+        "odoramentaChestTitle": { "type": "string", "maxLength": 120 },
+        "odoramentaPoolWeaponIds": { "type": "array" },
+        "levels": { "type": "array" },
+        "missions": { "type": "array" },
+        "isActive": { "type": "boolean" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "title", "versionRange", "seasonNumber", "unlockPriceNormalStones", "expPerLevel", "featuredSkinId", "effectPack", "odoramentaChestTitle", "levels", "missions", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "UserBattlePassState": {
+      "title": "UserBattlePassState",
+      "description": "Private per-user Battle Pass progression, unlocked seasons, claimed levels, and Hộp Tiếp Tế inventory.",
+      "type": "object",
+      "properties": {
+        "progressBySeason": { "type": "object" },
+        "inventory": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["progressBySeason", "inventory", "updatedAt"]
     }
   },
   "firestore": {
@@ -929,9 +970,13 @@
       "schema": { "$ref": "#/entities/WorkspaceSubmission" },
       "description": "Contributor proposals queued for QTV approval before going live in the shared studio."
     },
+    "/workspaces/{workspaceId}/battlePasses/{passId}": {
+      "schema": { "$ref": "#/entities/BattlePassSeason" },
+      "description": "80-level Hộp Tiếp Tế Battle Pass season configurations inside the shared studio."
+    },
     "/users/{userId}/private/{docId}": {
       "schema": { "$ref": "#/entities/UserGachaState" },
-      "description": "User-private wallet and unlocked skins."
+      "description": "User-private wallet, unlocked skins (gachaState), and Battle Pass state (battlePassState)."
     }
   }
 }

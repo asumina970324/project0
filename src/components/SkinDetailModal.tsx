@@ -1,10 +1,12 @@
 import React from 'react';
 import { Calendar, Check, Gift, Layers, Mic, Sparkles, Star, X } from 'lucide-react';
 import { CRYSTAL_GEM_ICON, CURRENCY_META } from '../data/seedData';
-import { CharacterProfile, Skin } from '../types';
+import { BattlePassEffectPack, CharacterProfile, Skin } from '../types';
+import { BP_AURA_PRESETS } from '../utils/battlePass';
 import { resolveCharacterDisplay } from '../utils/elementMeta';
 import { isFreeSkin } from '../utils/gachaEngine';
 import { CrystalBadge } from './CrystalBadge';
+import { BattlePassBadge } from './BattlePassBadge';
 import { CRYSTAL_PERMANENT_BANNER_ID } from './CrystalGachaPanel';
 import { CutoutImage } from './CutoutImage';
 import { formatSkinTierLabel, isCrystalSkin } from '../utils/skinTier';
@@ -18,6 +20,7 @@ interface SkinDetailModalProps {
   onBuyDirect: (skin: Skin) => void;
   onOpenGachaBanner: (bannerId: string) => void;
   onViewCharacter?: (charName: string) => void;
+  appliedEffectPack?: BattlePassEffectPack | null;
 }
 
 export const SkinDetailModal: React.FC<SkinDetailModalProps> = ({
@@ -29,11 +32,13 @@ export const SkinDetailModal: React.FC<SkinDetailModalProps> = ({
   onBuyDirect,
   onOpenGachaBanner,
   onViewCharacter,
+  appliedEffectPack,
 }) => {
   if (!skin) return null;
 
   const currency = CURRENCY_META[skin.priceCurrency];
   const isCrystal = skin.specialTag === 'crystal';
+  const isBattlePass = skin.specialTag === 'battle_pass';
   const crystalCost =
     typeof skin.crystalGemCost === 'number' && skin.crystalGemCost > 0
       ? Math.round(skin.crystalGemCost)
@@ -59,24 +64,54 @@ export const SkinDetailModal: React.FC<SkinDetailModalProps> = ({
         </button>
 
         {/* Left artwork */}
-        <div className="relative md:col-span-6 bg-gradient-to-b from-slate-900/5 to-purple-900/10 border-b md:border-b-0 md:border-r border-slate-100 flex items-center justify-center p-6 min-h-[300px] md:min-h-[480px]">
+        <div
+          className={`relative md:col-span-6 bg-gradient-to-b from-slate-900/5 to-purple-900/10 border-b md:border-b-0 md:border-r border-slate-100 flex items-center justify-center p-6 min-h-[300px] md:min-h-[480px] ${
+            appliedEffectPack ? `ring-2 ring-inset ${BP_AURA_PRESETS[appliedEffectPack.auraStyle]?.ringClass || ''}` : ''
+          }`}
+        >
+          {appliedEffectPack && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-75"
+              style={{
+                background: BP_AURA_PRESETS[appliedEffectPack.auraStyle]?.glowCss,
+              }}
+            />
+          )}
           {isCrystal ? (
             <CutoutImage
               src={skin.imageUrl}
               alt={skin.name}
-              className="w-full h-full max-h-[440px] object-contain drop-shadow-xl"
+              className="relative z-[1] w-full h-full max-h-[440px] object-contain drop-shadow-xl"
             />
           ) : (
             <img
               src={skin.imageUrl}
               alt={skin.name}
               referrerPolicy="no-referrer"
-              className="w-full h-full max-h-[440px] object-contain"
+              className="relative z-[1] w-full h-full max-h-[440px] object-contain"
             />
           )}
           {isCrystal && (
-            <div className="absolute top-4 left-4">
+            <div className="absolute top-4 left-4 z-10">
               <CrystalBadge size="md" surface="light" />
+            </div>
+          )}
+          {isBattlePass && (
+            <div className="absolute top-4 left-4 z-10">
+              <BattlePassBadge size="sm" />
+            </div>
+          )}
+          {appliedEffectPack && (
+            <div
+              className="absolute bottom-4 left-4 right-4 z-10 flex items-center gap-2 rounded-xl bg-slate-950/80 backdrop-blur-sm border border-white/20 px-3 py-2 text-xs text-white"
+              data-testid="skin-applied-effect-badge"
+            >
+              <Sparkles
+                className="w-3.5 h-3.5 shrink-0"
+                style={{ color: appliedEffectPack.accentHex || '#F59E0B' }}
+              />
+              <span className="truncate font-semibold">{appliedEffectPack.name}</span>
             </div>
           )}
         </div>
@@ -103,15 +138,18 @@ export const SkinDetailModal: React.FC<SkinDetailModalProps> = ({
                 <span className="font-semibold text-slate-700">
                   {isCrystal
                     ? 'Skin Tag Crystal'
-                    : skin.acquisitionType === 'gacha'
-                      ? 'Skin Gacha'
-                      : isFree
-                        ? 'Skin Miễn Phí (Free)'
-                        : skin.acquisitionType === 'special'
-                          ? 'Skin Đặc Biệt'
-                          : 'Skin Thường'}
+                    : isBattlePass
+                      ? 'Skin Battle Pass (5★)'
+                      : skin.acquisitionType === 'gacha'
+                        ? 'Skin Gacha'
+                        : isFree
+                          ? 'Skin Miễn Phí (Free)'
+                          : skin.acquisitionType === 'special'
+                            ? 'Skin Đặc Biệt'
+                            : 'Skin Thường'}
                 </span>
                 {isCrystal && <CrystalBadge size="xs" surface="light" />}
+                {isBattlePass && <BattlePassBadge size="xs" />}
                 {skin.versionAdded && (
                   <>
                     <span aria-hidden="true">·</span>

@@ -12,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { CRYSTAL_GEM_ICON, CURRENCY_META } from '../data/seedData';
+import { BattlePassBadge } from './BattlePassBadge';
 import {
   CharacterProfile,
   Skin,
@@ -783,6 +784,11 @@ export const SkinCatalog: React.FC<SkinCatalogProps> = ({
                           {isCrystal && (
                             <div className="absolute top-2.5 left-2.5">
                               <CrystalBadge size="sm" surface="light" />
+                            </div>
+                          )}
+                          {skin.specialTag === 'battle_pass' && (
+                            <div className="absolute top-2.5 left-2.5">
+                              <BattlePassBadge size="xs" />
                             </div>
                           )}
                         </button>

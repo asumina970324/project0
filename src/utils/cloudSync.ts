@@ -511,6 +511,10 @@ function mapSkinDoc(d: { id: string; data: () => Record<string, unknown> }): Ski
         ? Math.round(raw.crystalGemCost)
         : 1;
   } else {
+    if (raw.specialTag === 'battle_pass') {
+      sk.specialTag = 'battle_pass';
+      sk.tier = 5;
+    }
     if (typeof raw.gachaPointCost === 'number') sk.gachaPointCost = raw.gachaPointCost;
     if (typeof raw.bannerId === 'string' && raw.bannerId) sk.bannerId = raw.bannerId;
   }
@@ -2894,3 +2898,146 @@ export async function saveUserGachaStateCloud(
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
+
+export async function loadUserBattlePassStateCloud(
+  userId: string
+): Promise<import('../types').BattlePassUserState | null> {
+  const path = `users/${userId}/private/battlePassState`;
+  try {
+    const snap = await getDocFresh(doc(db, 'users', userId, 'private', 'battlePassState'));
+    if (!snap.exists()) return null;
+    const raw = snap.data() as Record<string, unknown>;
+    const { sanitizeBattlePassState } = await import('./battlePass');
+    return sanitizeBattlePassState(raw);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveUserBattlePassStateCloud(
+  userId: string,
+  state: import('../types').BattlePassUserState
+): Promise<void> {
+  const path = `users/${userId}/private/battlePassState`;
+  try {
+    await setDoc(doc(db, 'users', userId, 'private', 'battlePassState'), {
+      progressBySeason: state.progressBySeason,
+      inventory: state.inventory,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function listCloudBattlePasses(
+  workspaceId: string,
+  fallbackSkins: Skin[] = []
+): Promise<import('../types').BattlePassSeason[]> {
+  const path = `workspaces/${workspaceId}/battlePasses`;
+  try {
+    const q = query(
+      collection(db, 'workspaces', workspaceId, 'battlePasses'),
+      where('workspaceId', '==', workspaceId),
+      limit(20)
+    );
+    const snap = await getDocsFromServer(q);
+    if (snap.empty) return [];
+    const { sanitizeBattlePassSeasons } = await import('./battlePass');
+    const raw = snap.docs.map((d) => d.data());
+    return sanitizeBattlePassSeasons(raw, fallbackSkins).sort(
+      (a, b) => a.seasonNumber - b.seasonNumber
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function upsertCloudBattlePass(
+  workspaceId: string,
+  pass: import('../types').BattlePassSeason,
+  user: User
+): Promise<void> {
+  const safeId = toSafeDocId('bp', pass.id);
+  const path = `workspaces/${workspaceId}/battlePasses/${safeId}`;
+  const docRef = doc(db, 'workspaces', workspaceId, 'battlePasses', safeId);
+  try {
+    const existingSnap = await getDoc(docRef);
+    const effectPackPayload: Record<string, unknown> = {
+      id: clampStr(pass.effectPack.id, 128, `bp-fx-${safeId}`),
+      name: clampStr(pass.effectPack.name, 140, 'Hào Quang Tiếp Tế'),
+      description: clampStr(pass.effectPack.description, 400, ''),
+      auraStyle: pass.effectPack.auraStyle,
+      accentHex: clampStr(pass.effectPack.accentHex, 32, '#F59E0B'),
+    };
+    if (pass.effectPack.previewImageUrl) {
+      effectPackPayload.previewImageUrl = clampStr(pass.effectPack.previewImageUrl, MAX_IMAGE_CHARS);
+    }
+    const baseData: Record<string, unknown> = {
+      id: safeId,
+      workspaceId,
+      title: clampStr(pass.title, 140, 'Hộp Tiếp Tế'),
+      subtitle: clampStr(pass.subtitle || '', 360),
+      versionRange: clampStr(pass.versionRange, 60, '1.0 – 1.1'),
+      seasonNumber: Math.max(1, Math.floor(pass.seasonNumber || 1)),
+      durationNote: clampStr(pass.durationNote || '', 120),
+      unlockPriceNormalStones: Math.max(0, Math.floor(pass.unlockPriceNormalStones || 0)),
+      expPerLevel: Math.max(1, Math.floor(pass.expPerLevel || 100)),
+      featuredSkinId: clampStr(pass.featuredSkinId || '', 128),
+      accentFrom: clampStr(pass.accentFrom || '#0B132B', 32),
+      accentTo: clampStr(pass.accentTo || '#1E3A5F', 32),
+      effectPack: effectPackPayload,
+      odoramentaChestTitle: clampStr(pass.odoramentaChestTitle || 'Rương Odoramenta Tự Chọn', 120),
+      levels: pass.levels.slice(0, 80),
+      missions: pass.missions.slice(0, 30),
+      isActive: Boolean(pass.isActive),
+      updatedByUid: user.uid,
+      updatedAt: serverTimestamp(),
+    };
+    if (pass.featuredHeroImageUrl) {
+      baseData.featuredHeroImageUrl = clampStr(pass.featuredHeroImageUrl, MAX_IMAGE_CHARS);
+    }
+    if (Array.isArray(pass.odoramentaPoolWeaponIds)) {
+      baseData.odoramentaPoolWeaponIds = pass.odoramentaPoolWeaponIds.slice(0, 200);
+    }
+    if (typeof pass.plusPriceNormalStones === 'number') {
+      baseData.plusPriceNormalStones = Math.max(0, Math.floor(pass.plusPriceNormalStones));
+    }
+    if (typeof pass.plusBonusLevels === 'number') {
+      baseData.plusBonusLevels = Math.max(0, Math.floor(pass.plusBonusLevels));
+    }
+    if (Array.isArray(pass.weaponChest4PoolIds)) {
+      baseData.weaponChest4PoolIds = pass.weaponChest4PoolIds.slice(0, 20);
+    }
+    if (Array.isArray(pass.weaponChest5PoolIds)) {
+      baseData.weaponChest5PoolIds = pass.weaponChest5PoolIds.slice(0, 20);
+    }
+    if (Array.isArray(pass.characterChestPoolNames)) {
+      baseData.characterChestPoolNames = pass.characterChestPoolNames.slice(0, 200);
+    }
+    if (existingSnap.exists()) {
+      await updateDoc(docRef, baseData);
+    } else {
+      await setDoc(docRef, {
+        ...baseData,
+        createdAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteCloudBattlePass(
+  workspaceId: string,
+  passId: string
+): Promise<void> {
+  const safeId = toSafeDocId('bp', passId);
+  const path = `workspaces/${workspaceId}/battlePasses/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'workspaces', workspaceId, 'battlePasses', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+

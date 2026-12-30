@@ -297,6 +297,9 @@ export function buildSkinCloudPayload(
       typeof skin.crystalGemCost === 'number' && skin.crystalGemCost > 0
         ? Math.round(skin.crystalGemCost)
         : 1;
+  } else if (skin.specialTag === 'battle_pass') {
+    payload.specialTag = 'battle_pass';
+    payload.tier = 5;
   }
 
   return payload;

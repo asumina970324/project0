@@ -5,6 +5,11 @@ export function isCrystalSkin(skin?: Pick<Skin, 'tier' | 'specialTag'> | null): 
   return skin.tier === 'crystal' || skin.specialTag === 'crystal';
 }
 
+export function isBattlePassSkin(skin?: Pick<Skin, 'specialTag'> | null): boolean {
+  if (!skin) return false;
+  return skin.specialTag === 'battle_pass';
+}
+
 export function isLegacyOrCrystalSkin(raw: {
   id?: unknown;
   name?: unknown;

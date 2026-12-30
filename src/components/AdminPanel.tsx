@@ -4,6 +4,7 @@ import {
   ArrowUp,
   ClipboardPaste,
   Cloud,
+  Crown,
   GripVertical,
   HeartHandshake,
   ImagePlus,
@@ -30,6 +31,7 @@ import {
 } from '../data/seedData';
 import { CrystalBadge } from './CrystalBadge';
 import {
+  BattlePassSeason,
   CharacterBond,
   CharacterElementForm,
   CharacterProfile,
@@ -98,6 +100,8 @@ import {
   sanitizeRecommendedWeaponIds,
 } from '../utils/characterKit';
 import { formatSkinTierLabel, isCrystalSkin } from '../utils/skinTier';
+import { AdminBattlePassEditor } from './AdminBattlePassEditor';
+import { BattlePassBadge } from './BattlePassBadge';
 import { AdminCrystalBannerConfig } from './AdminCrystalBannerConfig';
 import { AdminCharacterKitEditor } from './AdminCharacterKitEditor';
 import { ApprovalQueueSection } from './ApprovalQueueSection';
@@ -161,6 +165,13 @@ interface AdminPanelProps {
   crystalChestCharacters?: string[];
   onUpdateCrystalPool?: (skinIds: string[]) => void;
   onUpdateCrystalChestCharacters?: (names: string[]) => void;
+  battlePassSeasons?: BattlePassSeason[];
+  activeBattlePassId?: string;
+  onSaveBattlePassSeason?: (season: BattlePassSeason) => void;
+  onDeleteBattlePassSeason?: (seasonId: string) => void;
+  onSetActiveBattlePassSeason?: (seasonId: string) => void;
+  externalAdminTab?: 'characters' | 'skins' | 'weapons' | 'banners' | 'combos' | 'battlepass' | null;
+  onConsumeExternalAdminTab?: () => void;
 }
 
 // Image drag-drop, clipboard paste, and Canvas compression helpers live in ../utils/imageInput
@@ -221,10 +232,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   crystalChestCharacters,
   onUpdateCrystalPool,
   onUpdateCrystalChestCharacters,
+  battlePassSeasons = [],
+  activeBattlePassId = '',
+  onSaveBattlePassSeason,
+  onDeleteBattlePassSeason,
+  onSetActiveBattlePassSeason,
+  externalAdminTab,
+  onConsumeExternalAdminTab,
 }) => {
   const [adminTab, setAdminTab] = useState<
-    'characters' | 'skins' | 'weapons' | 'banners' | 'combos'
+    'characters' | 'skins' | 'weapons' | 'banners' | 'combos' | 'battlepass'
   >('characters');
+
+  useEffect(() => {
+    if (externalAdminTab) {
+      setAdminTab(externalAdminTab);
+      onConsumeExternalAdminTab?.();
+    }
+  }, [externalAdminTab, onConsumeExternalAdminTab]);
   const [editingSkinId, setEditingSkinId] = useState<string | null>(null);
   const [draggingSkinId, setDraggingSkinId] = useState<string | null>(null);
   const [dragOverSkinId, setDragOverSkinId] = useState<string | null>(null);
@@ -249,8 +274,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [effectSummary, setEffectSummary] = useState('');
   const [versionAdded, setVersionAdded] = useState('Ver 2.4');
   const [specialTagCrystal, setSpecialTagCrystal] = useState(false);
+  const [specialTagBattlePass, setSpecialTagBattlePass] = useState(false);
   const [crystalGemCost, setCrystalGemCost] = useState('1');
-  const isCrystalForm = tier === 'crystal' || specialTagCrystal;
+  const isCrystalForm = (tier === 'crystal' || specialTagCrystal) && !specialTagBattlePass;
   const [imageUrl, setImageUrl] = useState('');
   const [isDraggingSkin, setIsDraggingSkin] = useState(false);
   const [formError, setFormError] = useState('');
@@ -518,6 +544,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setEffectSummary('');
     setVersionAdded('Ver 2.4');
     setSpecialTagCrystal(false);
+    setSpecialTagBattlePass(false);
     setCrystalGemCost('1');
     setImageUrl('');
     setFormError('');
@@ -546,6 +573,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setEffectSummary(skin.effectSummary || '');
     setVersionAdded(skin.versionAdded || 'Ver 2.4');
     setSpecialTagCrystal(skin.specialTag === 'crystal' || skin.tier === 'crystal');
+    setSpecialTagBattlePass(skin.specialTag === 'battle_pass');
     setCrystalGemCost(
       skin.crystalGemCost && skin.crystalGemCost > 0
         ? String(skin.crystalGemCost)
@@ -668,8 +696,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         name: skinName.trim(),
         character: character.trim(),
         theme: cleanTheme,
-        tier,
-        acquisitionType: isCrystalForm ? 'gacha' : acqType,
+        tier: specialTagBattlePass ? 5 : tier,
+        acquisitionType: isCrystalForm ? 'gacha' : specialTagBattlePass ? 'special' : acqType,
         priceAmount: isCrystalForm ? parsedGemCost ?? 1 : parsedPrice,
         originalPrice:
           !isCrystalForm && acqType !== 'gacha' && parsedOrig && parsedOrig > parsedPrice
@@ -678,7 +706,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         priceCurrency: resolvedCurrency,
         gachaPointCost: parsedGachaCost,
         bannerId: resolvedBannerId,
-        specialTag: isCrystalForm ? 'crystal' : undefined,
+        specialTag: isCrystalForm ? 'crystal' : specialTagBattlePass ? 'battle_pass' : undefined,
         crystalGemCost: parsedGemCost,
         imageUrl: imageUrl.trim(),
         tagline:
@@ -706,8 +734,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       name: skinName.trim(),
       character: character.trim(),
       theme: cleanTheme,
-      tier,
-      acquisitionType: isCrystalForm ? 'gacha' : acqType,
+      tier: specialTagBattlePass ? 5 : tier,
+      acquisitionType: isCrystalForm ? 'gacha' : specialTagBattlePass ? 'special' : acqType,
       priceAmount: isCrystalForm ? parsedGemCost ?? 1 : parsedPrice,
       originalPrice:
         !isCrystalForm && acqType !== 'gacha' && parsedOrig && parsedOrig > parsedPrice
@@ -716,7 +744,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       priceCurrency: resolvedCurrency,
       gachaPointCost: parsedGachaCost,
       bannerId: resolvedBannerId,
-      specialTag: isCrystalForm ? 'crystal' : undefined,
+      specialTag: isCrystalForm ? 'crystal' : specialTagBattlePass ? 'battle_pass' : undefined,
       crystalGemCost: parsedGemCost,
       imageUrl: imageUrl.trim(),
       tagline:
@@ -1894,6 +1922,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               { id: 'skins', label: 'Skin', count: skins.length, icon: Sparkles },
               { id: 'weapons', label: 'Odoramenta', count: weapons.length, icon: Swords },
               { id: 'banners', label: 'Banner & Tin', count: banners.length + newsSlides.length, icon: ImagePlus },
+              { id: 'battlepass', label: 'Hộp Tiếp Tế', count: battlePassSeasons.length, icon: Crown },
               { id: 'combos', label: 'Combo & Ví', count: combos.length, icon: Package },
             ] as const
           ).map((tab) => {
@@ -2312,7 +2341,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             )}
             <div className="sm:col-span-2 rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50/75 via-purple-50/60 to-sky-50/70 p-3.5 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3 w-full">
                 <label className="inline-flex items-center gap-2 cursor-pointer select-none">
                   <input
                     type="checkbox"
@@ -2322,6 +2351,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       const next = e.target.checked;
                       setSpecialTagCrystal(next);
                       if (next) {
+                        setSpecialTagBattlePass(false);
                         setAcqType('gacha');
                         setPriceCurrency('crystal_gem');
                         setBannerId('banner-crystal-permanent');
@@ -2340,9 +2370,38 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <CrystalBadge size="xs" surface="light" />
               </div>
 
+              <div className="flex flex-wrap items-center gap-3 w-full pt-2 border-t border-indigo-200/70">
+                <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    data-testid="admin-skin-bp-tag-toggle"
+                    checked={specialTagBattlePass}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setSpecialTagBattlePass(next);
+                      if (next) {
+                        setSpecialTagCrystal(false);
+                        setTier(5);
+                        setAcqType('special');
+                      }
+                    }}
+                    className="w-4 h-4 rounded border-amber-400 accent-amber-500"
+                  />
+                  <span className="text-xs font-bold text-slate-900">
+                    Gắn Tag Skin Battle Pass (mặc định 5★)
+                  </span>
+                </label>
+                <BattlePassBadge size="xs" />
+              </div>
+
               {isCrystalForm && (
                 <span className="text-xs font-semibold text-indigo-900">
                   Hiển thị & đổi tại Banner Crystal (không gắn vào banner gacha cũ)
+                </span>
+              )}
+              {specialTagBattlePass && (
+                <span className="text-xs font-semibold text-amber-800">
+                  Skin Hộp Tiếp Tế mặc định 5★ — hiển thị huy hiệu Battle Pass toàn hệ thống
                 </span>
               )}
             </div>
@@ -2992,6 +3051,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <span>{skin.name}</span>
                               {skin.specialTag === 'crystal' && (
                                 <CrystalBadge size="xs" surface="light" />
+                              )}
+                              {skin.specialTag === 'battle_pass' && (
+                                <BattlePassBadge size="xs" />
                               )}
                             </div>
                           </td>
@@ -6063,6 +6125,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
         </form>
       </section>
+
+      {adminTab === 'battlepass' && onSaveBattlePassSeason && onDeleteBattlePassSeason && onSetActiveBattlePassSeason && (
+        <AdminBattlePassEditor
+          seasons={battlePassSeasons}
+          activeSeasonId={activeBattlePassId}
+          skins={skins}
+          weapons={weapons}
+          characters={characters}
+          onSaveSeason={onSaveBattlePassSeason}
+          onDeleteSeason={onDeleteBattlePassSeason}
+          onSetActiveSeason={onSetActiveBattlePassSeason}
+        />
+      )}
     </div>
   );
 };

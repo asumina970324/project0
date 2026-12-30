@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Cloud,
   Compass,
+  Crown,
   Gem,
   Layers,
   Map as MapIcon,
@@ -20,6 +21,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { AdminPanel } from './components/AdminPanel';
+import { BattlePassView } from './components/BattlePassView';
 import { CharacterShowcase } from './components/CharacterShowcase';
 import { CloudShareModal, CloudSyncStatus } from './components/CloudShareModal';
 import {
@@ -80,6 +82,7 @@ import {
   updateWorkspaceAccessMode,
   updateWorkspaceRequireApproval,
   upsertCloudBanner,
+  upsertCloudBattlePass,
   upsertCloudCharacter,
   upsertCloudCombo,
   upsertCloudNewsSlide,
@@ -87,6 +90,10 @@ import {
   upsertCloudPlotNode,
   upsertCloudSkin,
   upsertCloudWeapon,
+  deleteCloudBattlePass,
+  listCloudBattlePasses,
+  loadUserBattlePassStateCloud,
+  saveUserBattlePassStateCloud,
 } from './utils/cloudSync';
 import {
   buildWorkspaceTransferBundle,
@@ -124,6 +131,7 @@ import {
 } from './data/seedData';
 import {
   BannerKind,
+  BattlePassSeason,
   CharacterProfile,
   ExchangeRecipeId,
   GachaBanner,
@@ -140,6 +148,24 @@ import {
   WeaponProfile,
   WorkspaceSubmission,
 } from './types';
+import {
+  applyEffectPackToSkin,
+  BP_REWARD_META,
+  buyBattlePassLevels,
+  claimAllBattlePassRewards,
+  claimBattlePassSlot,
+  completeBattlePassMission,
+  createDefaultBattlePassSeason,
+  createDefaultBattlePassUserState,
+  openCharacterChest,
+  openOdoramentaChest,
+  openResourceChest,
+  openWeaponChest,
+  removeEffectFromSkin,
+  RESOURCE_CHEST_CHOICES,
+  ResourceChestChoiceId,
+  unlockBattlePassSeason,
+} from './utils/battlePass';
 import {
   claimGachaMilestone,
   convertCurrency,
@@ -207,6 +233,7 @@ type ActiveTab =
   | 'atlas'
   | 'gacha'
   | 'crystal'
+  | 'battlepass'
   | 'admin';
 
 const SIDEBAR_ITEMS: {
@@ -264,6 +291,12 @@ const SIDEBAR_ITEMS: {
     icon: Gem,
   },
   {
+    id: 'battlepass',
+    label: 'Hộp Tiếp Tế',
+    sublabel: 'Battle Pass · 80 cấp',
+    icon: Crown,
+  },
+  {
     id: 'admin',
     label: 'Quản Trị Studio',
     sublabel: 'Kéo thả ảnh & Dữ liệu',
@@ -319,6 +352,9 @@ export default function App() {
   const [selectedWeaponId, setSelectedWeaponId] = useState<string | null>(null);
   const [adminEditCharName, setAdminEditCharName] = useState<string | null>(null);
   const [adminEditWeaponId, setAdminEditWeaponId] = useState<string | null>(null);
+  const [adminExternalTab, setAdminExternalTab] = useState<
+    'characters' | 'skins' | 'weapons' | 'banners' | 'combos' | 'battlepass' | null
+  >(null);
   const [skinCatalogCharFilter, setSkinCatalogCharFilter] = useState<string | null>(null);
   const [selectedSkin, setSelectedSkin] = useState<Skin | null>(null);
   const [rollSummary, setRollSummary] = useState<GachaRollSummary | null>(null);
@@ -428,6 +464,11 @@ export default function App() {
       void saveUserGachaStateCloud(user.uid, next.gachaState).catch(() => {
         // Non-fatal: local gacha state remains persisted
       });
+      if (next.battlePassState) {
+        void saveUserBattlePassStateCloud(user.uid, next.battlePassState).catch(() => {
+          // Non-fatal: local battle pass state remains persisted
+        });
+      }
     }
   };
 
@@ -639,6 +680,39 @@ export default function App() {
                 ...dataRef.current.gachaState,
                 ...cloudGacha,
               },
+              updatedAt: Date.now(),
+            };
+            dataRef.current = merged;
+            setData(merged);
+            void persistAllTargets(merged);
+          })
+          .catch(() => {});
+
+        void loadUserBattlePassStateCloud(user.uid)
+          .then((cloudBp) => {
+            if (cancelled || !cloudBp) return;
+            const merged: PersistedData = {
+              ...dataRef.current,
+              battlePassState: cloudBp,
+              updatedAt: Date.now(),
+            };
+            dataRef.current = merged;
+            setData(merged);
+            void persistAllTargets(merged);
+          })
+          .catch(() => {});
+
+        void listCloudBattlePasses(workspaceId, dataRef.current.skins)
+          .then((cloudSeasons) => {
+            if (cancelled || cloudSeasons.length === 0) return;
+            const merged: PersistedData = {
+              ...dataRef.current,
+              battlePassSeasons: cloudSeasons,
+              activeBattlePassId:
+                dataRef.current.activeBattlePassId &&
+                cloudSeasons.some((s) => s.id === dataRef.current.activeBattlePassId)
+                  ? dataRef.current.activeBattlePassId
+                  : cloudSeasons.find((s) => s.isActive)?.id || cloudSeasons[0].id,
               updatedAt: Date.now(),
             };
             dataRef.current = merged;
@@ -3340,6 +3414,364 @@ export default function App() {
     showToast('ok', 'Đã khôi phục toàn bộ dữ liệu mặc định.');
   };
 
+  // --- Battle Pass (Hộp Tiếp Tế) handlers ---
+  const battlePassSeasons =
+    data.battlePassSeasons && data.battlePassSeasons.length > 0
+      ? data.battlePassSeasons
+      : [
+          createDefaultBattlePassSeason(
+            data.skins.find((s) => s.tier === 5)?.id || data.skins[0]?.id || '',
+            1,
+            '1.0 – 1.1'
+          ),
+        ];
+  const activeBattlePassId =
+    data.activeBattlePassId &&
+    battlePassSeasons.some((s) => s.id === data.activeBattlePassId)
+      ? data.activeBattlePassId
+      : battlePassSeasons[0].id;
+  const battlePassState = data.battlePassState ?? createDefaultBattlePassUserState();
+
+  const handleSelectBattlePassSeason = (seasonId: string) => {
+    commitData((prev) => ({
+      ...prev,
+      activeBattlePassId: seasonId,
+    }));
+  };
+
+  const handleUnlockBattlePass = (
+    season: BattlePassSeason,
+    tier: 'standard' | 'plus' = 'standard'
+  ) => {
+    const res = unlockBattlePassSeason({
+      season,
+      wallet: dataRef.current.gachaState.wallet,
+      state: dataRef.current.battlePassState ?? createDefaultBattlePassUserState(),
+      tier,
+    });
+    if (!res.ok) {
+      showToast('err', res.error || 'Không thể mở khóa Hộp Tiếp Tế.');
+      return;
+    }
+    commitData(
+      (prev) => ({
+        ...prev,
+        gachaState: { ...prev.gachaState, wallet: res.wallet },
+        battlePassState: res.state,
+      }),
+      true
+    );
+    showToast(
+      'ok',
+      tier === 'plus'
+        ? `Đã mở khóa Gói Tiếp Tế Plus (${season.versionRange})! Nhận ngay cấp thưởng, 1 Rương Tài Nguyên và +200 Đá Thường.`
+        : `Đã mở khóa ${season.title}!`
+    );
+  };
+
+  const handleClaimBattlePassSlot = (
+    season: BattlePassSeason,
+    level: number,
+    track: 'free' | 'paid'
+  ) => {
+    const res = claimBattlePassSlot({
+      season,
+      level,
+      track,
+      wallet: dataRef.current.gachaState.wallet,
+      ownedSkinIds: dataRef.current.gachaState.ownedSkinIds,
+      state: dataRef.current.battlePassState ?? createDefaultBattlePassUserState(),
+    });
+    if (!res.ok) {
+      showToast('err', res.error || 'Chưa thể nhận phần thưởng này.');
+      return;
+    }
+    commitData(
+      (prev) => ({
+        ...prev,
+        gachaState: {
+          ...prev.gachaState,
+          wallet: res.wallet,
+          ownedSkinIds: res.ownedSkinIds,
+        },
+        battlePassState: res.state,
+      }),
+      true
+    );
+    const label =
+      res.reward?.label ||
+      (res.reward ? BP_REWARD_META[res.reward.kind]?.label : 'phần thưởng');
+    showToast('ok', `Đã nhận Lv.${level}: ${label} ×${res.reward?.amount ?? 1}`);
+  };
+
+  const handleClaimAllBattlePass = (season: BattlePassSeason) => {
+    const res = claimAllBattlePassRewards({
+      season,
+      wallet: dataRef.current.gachaState.wallet,
+      ownedSkinIds: dataRef.current.gachaState.ownedSkinIds,
+      state: dataRef.current.battlePassState ?? createDefaultBattlePassUserState(),
+    });
+    if (res.claimedCount <= 0) {
+      showToast('err', 'Hiện chưa có phần thưởng nào có thể nhận.');
+      return;
+    }
+    commitData(
+      (prev) => ({
+        ...prev,
+        gachaState: {
+          ...prev.gachaState,
+          wallet: res.wallet,
+          ownedSkinIds: res.ownedSkinIds,
+        },
+        battlePassState: res.state,
+      }),
+      true
+    );
+    showToast('ok', `Đã nhận nhanh ${res.claimedCount} phần thưởng Hộp Tiếp Tế!`);
+  };
+
+  const handleCompleteBattlePassMission = (
+    season: BattlePassSeason,
+    missionId: string
+  ) => {
+    const res = completeBattlePassMission({
+      season,
+      missionId,
+      state: dataRef.current.battlePassState ?? createDefaultBattlePassUserState(),
+    });
+    if (!res.ok) {
+      showToast('err', res.error || 'Không thể hoàn thành nhiệm vụ.');
+      return;
+    }
+    commitData(
+      (prev) => ({
+        ...prev,
+        battlePassState: res.state,
+      }),
+      true
+    );
+    showToast('ok', `Hoàn thành nhiệm vụ! +${res.expEarned} EXP Hộp Tiếp Tế.`);
+  };
+
+  const handleBuyBattlePassLevels = (
+    season: BattlePassSeason,
+    levelsCount: number
+  ) => {
+    const res = buyBattlePassLevels({
+      season,
+      levelsToBuy: levelsCount,
+      wallet: dataRef.current.gachaState.wallet,
+      state: dataRef.current.battlePassState ?? createDefaultBattlePassUserState(),
+    });
+    if (!res.ok) {
+      showToast('err', res.error || 'Không thể mua thêm cấp.');
+      return;
+    }
+    commitData(
+      (prev) => ({
+        ...prev,
+        gachaState: { ...prev.gachaState, wallet: res.wallet },
+        battlePassState: res.state,
+      }),
+      true
+    );
+    showToast('ok', `Đã tăng thêm ${levelsCount} cấp Hộp Tiếp Tế!`);
+  };
+
+  const handleOpenOdoramentaChest = (weaponId: string) => {
+    const res = openOdoramentaChest({
+      state: dataRef.current.battlePassState ?? createDefaultBattlePassUserState(),
+      weaponId,
+    });
+    if (!res.ok) {
+      showToast('err', res.error || 'Không thể mở rương Odoramenta.');
+      return;
+    }
+    commitData(
+      (prev) => ({
+        ...prev,
+        battlePassState: res.state,
+      }),
+      true
+    );
+    const weapon = dataRef.current.weapons.find((w) => w.id === weaponId);
+    showToast(
+      'ok',
+      `Đã nhận ${weapon?.name || 'Odoramenta'} từ Rương Tự Chọn!`
+    );
+  };
+
+  const handleOpenWeaponChest = (rarity: 4 | 5, weaponId: string) => {
+    const res = openWeaponChest({
+      state: dataRef.current.battlePassState ?? createDefaultBattlePassUserState(),
+      rarity,
+      weaponId,
+    });
+    if (!res.ok) {
+      showToast('err', res.error || `Không thể mở Rương Vũ Khí ${rarity}★.`);
+      return;
+    }
+    commitData(
+      (prev) => ({
+        ...prev,
+        battlePassState: res.state,
+      }),
+      true
+    );
+    const weapon = dataRef.current.weapons.find((w) => w.id === weaponId);
+    showToast(
+      'ok',
+      `Đã nhận ${weapon?.name || `Vũ khí ${rarity}★`} từ Rương Vũ Khí ${rarity}★!`
+    );
+  };
+
+  const handleOpenCharacterChest = (charName: string) => {
+    const res = openCharacterChest({
+      state: dataRef.current.battlePassState ?? createDefaultBattlePassUserState(),
+      charName,
+    });
+    if (!res.ok) {
+      showToast('err', res.error || 'Không thể mở Rương Char Tự Chọn.');
+      return;
+    }
+    commitData(
+      (prev) => ({
+        ...prev,
+        battlePassState: res.state,
+      }),
+      true
+    );
+    showToast('ok', `Đã nhận nhân vật ${charName} từ Rương Char Tự Chọn!`);
+  };
+
+  const handleOpenResourceChest = (choice: ResourceChestChoiceId) => {
+    const res = openResourceChest({
+      state: dataRef.current.battlePassState ?? createDefaultBattlePassUserState(),
+      wallet: dataRef.current.gachaState.wallet,
+      choice,
+    });
+    if (!res.ok) {
+      showToast('err', res.error || 'Không thể mở Rương Tài Nguyên.');
+      return;
+    }
+    commitData(
+      (prev) => ({
+        ...prev,
+        gachaState: { ...prev.gachaState, wallet: res.wallet },
+        battlePassState: res.state,
+      }),
+      true
+    );
+    const opt = RESOURCE_CHEST_CHOICES.find((o) => o.id === choice);
+    showToast(
+      'ok',
+      `Đã nhận ${opt ? `${opt.amountLabel} ${opt.label}` : 'tài nguyên'} từ Rương Tài Nguyên!`
+    );
+  };
+
+  const handleApplyBattlePassEffect = (effectPackId: string, skinId: string) => {
+    const res = applyEffectPackToSkin({
+      state: dataRef.current.battlePassState ?? createDefaultBattlePassUserState(),
+      effectPackId,
+      skinId,
+    });
+    if (!res.ok) {
+      showToast('err', res.error || 'Không thể áp dụng gói hiệu ứng.');
+      return;
+    }
+    commitData(
+      (prev) => ({
+        ...prev,
+        battlePassState: res.state,
+      }),
+      true
+    );
+    const sk = dataRef.current.skins.find((s) => s.id === skinId);
+    showToast('ok', `Đã áp dụng hiệu ứng lên trang phục ${sk?.name || 'đã chọn'}!`);
+  };
+
+  const handleRemoveBattlePassEffect = (skinId: string) => {
+    const nextState = removeEffectFromSkin(
+      dataRef.current.battlePassState ?? createDefaultBattlePassUserState(),
+      skinId
+    );
+    commitData(
+      (prev) => ({
+        ...prev,
+        battlePassState: nextState,
+      }),
+      true
+    );
+    showToast('ok', 'Đã gỡ hiệu ứng khỏi trang phục.');
+  };
+
+  const handleSaveBattlePassSeason = (season: BattlePassSeason) => {
+    commitData((prev) => {
+      const currentList = prev.battlePassSeasons || [];
+      const exists = currentList.some((s) => s.id === season.id);
+      const nextList = exists
+        ? currentList.map((s) => (s.id === season.id ? season : s))
+        : [...currentList, season];
+      return {
+        ...prev,
+        battlePassSeasons: nextList,
+        activeBattlePassId: prev.activeBattlePassId || season.id,
+      };
+    });
+    if (isDirectCloudEditor && user) {
+      void runCloudWrite(async () => {
+        await upsertCloudBattlePass(workspaceId, season, user);
+      });
+    }
+    showToast('ok', `Đã lưu mùa Hộp Tiếp Tế "${season.title}".`);
+  };
+
+  const handleDeleteBattlePassSeason = (seasonId: string) => {
+    commitData((prev) => {
+      const currentList = prev.battlePassSeasons || [];
+      if (currentList.length <= 1) return prev;
+      const nextList = currentList.filter((s) => s.id !== seasonId);
+      const nextActive =
+        prev.activeBattlePassId === seasonId ? nextList[0].id : prev.activeBattlePassId;
+      return {
+        ...prev,
+        battlePassSeasons: nextList,
+        activeBattlePassId: nextActive,
+      };
+    });
+    if (isDirectCloudEditor && user) {
+      void runCloudWrite(async () => {
+        await deleteCloudBattlePass(workspaceId, seasonId);
+      });
+    }
+    showToast('ok', 'Đã xóa mùa Hộp Tiếp Tế.');
+  };
+
+  const handleSetActiveBattlePassSeason = (seasonId: string) => {
+    commitData((prev) => {
+      const nextList = (prev.battlePassSeasons || []).map((s) => ({
+        ...s,
+        isActive: s.id === seasonId,
+      }));
+      return {
+        ...prev,
+        battlePassSeasons: nextList,
+        activeBattlePassId: seasonId,
+      };
+    });
+    const target = (dataRef.current.battlePassSeasons || []).find((s) => s.id === seasonId);
+    if (target && isDirectCloudEditor && user) {
+      void runCloudWrite(async () => {
+        await upsertCloudBattlePass(workspaceId, { ...target, isActive: true }, user);
+      });
+    }
+  };
+
+  const handleOpenAdminBattlePass = () => {
+    setAdminExternalTab('battlepass');
+    setActiveTab('admin');
+  };
+
   const wallet = data.gachaState.wallet;
   const activeMeta =
     SIDEBAR_ITEMS.find((i) => i.id === activeTab) || SIDEBAR_ITEMS[0];
@@ -3831,6 +4263,34 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'battlepass' && (
+            <BattlePassView
+              seasons={battlePassSeasons}
+              activeSeasonId={activeBattlePassId}
+              onSelectSeason={handleSelectBattlePassSeason}
+              state={battlePassState}
+              wallet={wallet}
+              skins={data.skins}
+              weapons={data.weapons}
+              characters={data.characters}
+              ownedSkinIds={data.gachaState.ownedSkinIds}
+              isAdmin={cloudStatus !== 'ready' || isOwnerOrAdmin}
+              onUnlockSeason={handleUnlockBattlePass}
+              onClaimSlot={handleClaimBattlePassSlot}
+              onClaimAll={handleClaimAllBattlePass}
+              onCompleteMission={handleCompleteBattlePassMission}
+              onBuyLevels={handleBuyBattlePassLevels}
+              onOpenOdoramentaChest={handleOpenOdoramentaChest}
+              onOpenWeaponChest={handleOpenWeaponChest}
+              onOpenCharacterChest={handleOpenCharacterChest}
+              onOpenResourceChest={handleOpenResourceChest}
+              onApplyEffectPack={handleApplyBattlePassEffect}
+              onRemoveEffectPack={handleRemoveBattlePassEffect}
+              onOpenSkinDetail={(s) => setSelectedSkin(s)}
+              onOpenAdminBattlePass={handleOpenAdminBattlePass}
+            />
+          )}
+
           {activeTab === 'admin' && (
             <AdminPanel
               skins={data.skins}
@@ -3888,6 +4348,13 @@ export default function App() {
               crystalChestCharacters={data.gachaState.crystalChestCharacters}
               onUpdateCrystalPool={handleUpdateCrystalPool}
               onUpdateCrystalChestCharacters={handleUpdateCrystalChestCharacters}
+              battlePassSeasons={battlePassSeasons}
+              activeBattlePassId={activeBattlePassId}
+              onSaveBattlePassSeason={handleSaveBattlePassSeason}
+              onDeleteBattlePassSeason={handleDeleteBattlePassSeason}
+              onSetActiveBattlePassSeason={handleSetActiveBattlePassSeason}
+              externalAdminTab={adminExternalTab}
+              onConsumeExternalAdminTab={() => setAdminExternalTab(null)}
             />
           )}
         </main>
@@ -3919,6 +4386,16 @@ export default function App() {
         onBuyDirect={handleBuyDirectSkin}
         onOpenGachaBanner={handleOpenGachaBanner}
         onViewCharacter={handleOpenCharacterDossier}
+        appliedEffectPack={
+          selectedSkin
+            ? (() => {
+                const fxId = battlePassState.inventory.appliedEffectsBySkinId[selectedSkin.id];
+                return fxId
+                  ? battlePassState.inventory.effectPacks.find((fx) => fx.id === fxId) || null
+                  : null;
+              })()
+            : null
+        }
       />
 
       <GachaRevealModal

@@ -5,6 +5,7 @@ import { Skin, SkinCombo, Wallet } from '../types';
 import { getComboEffectivePrice, getCurrencyBalance, isFreeSkin } from '../utils/gachaEngine';
 import { paginateItems } from '../utils/pagination';
 import { CrystalBadge } from './CrystalBadge';
+import { BattlePassBadge } from './BattlePassBadge';
 import { CRYSTAL_PERMANENT_BANNER_ID } from './CrystalGachaPanel';
 import { CutoutImage } from './CutoutImage';
 import { PaginationBar } from './PaginationBar';
@@ -151,6 +152,11 @@ export const StoreShowcase: React.FC<StoreShowcaseProps> = ({
               {isCrystal && (
                 <div className="absolute top-2.5 left-2.5">
                   <CrystalBadge size="sm" surface="light" />
+                </div>
+              )}
+              {activeSkin.specialTag === 'battle_pass' && (
+                <div className="absolute top-2.5 left-2.5">
+                  <BattlePassBadge size="xs" />
                 </div>
               )}
             </div>

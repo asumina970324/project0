@@ -248,6 +248,9 @@ export function parseSkinFromPayload(
       typeof raw.crystalGemCost === 'number' && raw.crystalGemCost > 0
         ? Math.round(raw.crystalGemCost)
         : 1;
+  } else if (raw.specialTag === 'battle_pass') {
+    sk.specialTag = 'battle_pass';
+    sk.tier = 5;
   }
   return sk;
 }

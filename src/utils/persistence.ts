@@ -11,6 +11,8 @@ import {
 } from '../data/seedData';
 import liveSnapshotRaw from '../data/liveSnapshot.json';
 import {
+  BattlePassSeason,
+  BattlePassUserState,
   CharacterProfile,
   GachaBanner,
   NewsSlide,
@@ -20,6 +22,12 @@ import {
   SkinCombo,
   WeaponProfile,
 } from '../types';
+import {
+  createDefaultBattlePassSeason,
+  createDefaultBattlePassUserState,
+  sanitizeBattlePassSeasons,
+  sanitizeBattlePassState,
+} from './battlePass';
 import {
   buildGrisDefaultKit,
   hasAnyKitContent,
@@ -57,6 +65,9 @@ export interface PersistedData {
   banners: GachaBanner[];
   plotArcs?: PlotArc[];
   plotNodes?: PlotChapterNode[];
+  battlePassSeasons?: BattlePassSeason[];
+  activeBattlePassId?: string;
+  battlePassState?: BattlePassUserState;
   gachaState: GachaState;
   dirtyLocalKeys?: string[];
   updatedAt?: number;
@@ -72,6 +83,15 @@ export function createDefaultData(): PersistedData {
     banners: INITIAL_BANNERS,
     plotArcs: DEFAULT_PLOT_ARCS,
     plotNodes: DEFAULT_PLOT_NODES,
+    battlePassSeasons: [
+      createDefaultBattlePassSeason(
+        INITIAL_SKINS.find((s) => s.tier === 5)?.id || INITIAL_SKINS[0]?.id || '',
+        1,
+        '1.0 – 1.1'
+      ),
+    ],
+    activeBattlePassId: 'bp-season-1',
+    battlePassState: createDefaultBattlePassUserState(),
     gachaState: {
       wallet: { ...INITIAL_WALLET },
       pity4: 0,
@@ -182,10 +202,11 @@ export function sanitizePersistedData(raw: unknown): PersistedData {
 
   const sanitizedSkins = migratedSkins.map((sk) => {
     const isCrystal = isLegacyOrCrystalSkin(sk);
+    const isBp = !isCrystal && sk.specialTag === 'battle_pass';
     return {
       ...sk,
-      tier: sk.tier === 'crystal' ? ('crystal' as const) : sk.tier === 4 ? (4 as const) : (5 as const),
-      specialTag: isCrystal ? ('crystal' as const) : undefined,
+      tier: sk.tier === 'crystal' ? ('crystal' as const) : isBp ? (5 as const) : sk.tier === 4 ? (4 as const) : (5 as const),
+      specialTag: isCrystal ? ('crystal' as const) : isBp ? ('battle_pass' as const) : undefined,
       crystalGemCost: isCrystal
         ? typeof sk.crystalGemCost === 'number' && sk.crystalGemCost > 0
           ? Math.round(sk.crystalGemCost)
@@ -246,6 +267,16 @@ export function sanitizePersistedData(raw: unknown): PersistedData {
     banners: sanitizedBanners,
     plotArcs: sanitizedPlotArcs,
     plotNodes: sanitizedPlotNodes,
+    battlePassSeasons: (() => {
+      return sanitizeBattlePassSeasons(parsed.battlePassSeasons, sanitizedSkins);
+    })(),
+    activeBattlePassId: (() => {
+      const seasons = sanitizeBattlePassSeasons(parsed.battlePassSeasons, sanitizedSkins);
+      const requested =
+        typeof parsed.activeBattlePassId === 'string' ? parsed.activeBattlePassId : '';
+      return seasons.some((s) => s.id === requested) ? requested : seasons[0]?.id || 'bp-season-1';
+    })(),
+    battlePassState: sanitizeBattlePassState(parsed.battlePassState),
     gachaState: {
       ...defaults.gachaState,
       ...parsed.gachaState,

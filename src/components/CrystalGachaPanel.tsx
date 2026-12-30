@@ -13,6 +13,7 @@ import {
 import {
   CRYSTAL_CHEST_CHARACTER_NAMES,
   CRYSTAL_FIRST_SKIN_IMAGE,
+  CHEST_CHARACTER_ICON,
   CRYSTAL_GEM_ICON,
   CRYSTAL_HARD_PITY,
   CRYSTAL_MULTI_STONE_PER_ROLL,
@@ -841,8 +842,12 @@ export const CrystalGachaPanel: React.FC<CrystalGachaPanelProps> = ({
             className="rounded-3xl border border-amber-200/75 bg-gradient-to-b from-[#FFFDF7] via-[#FBF6EA] to-[#F3ECDC] p-5 shadow-xs space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/70 pb-3">
-              <div className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
-                <Gift className="w-4 h-4 text-amber-600" />
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <img
+                  src={CHEST_CHARACTER_ICON}
+                  alt="Rương Nhân Vật Tự Chọn"
+                  className="w-7 h-7 object-contain shrink-0 drop-shadow-[0_2px_4px_rgba(0,0,0,0.2)]"
+                />
                 <span>Rương Nhân Vật Tự Chọn</span>
               </div>
               <button

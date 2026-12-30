@@ -20,6 +20,11 @@ export const CRYSTAL_SHARDS_ICON = '/assets/aistudio/image_c1f9a3a0.png';
 export const CRYSTAL_TAG_BADGE_ICON = '/assets/aistudio/image_1797f4d5.png';
 export const CRYSTAL_FIRST_SKIN_IMAGE = '/assets/aistudio/image_85b8cff9.png';
 
+export const BATTLE_PASS_BADGE_ICON = '/assets/icons/badge_battle_pass.png';
+export const CHEST_CHARACTER_ICON = '/assets/icons/chest_character.png';
+export const CHEST_WEAPON_ICON = '/assets/icons/chest_weapon.png';
+export const CHEST_RESOURCE_ICON = '/assets/icons/chest_resource.png';
+
 export const CRYSTAL_SINGLE_STONE_COST = 160;
 export const CRYSTAL_MULTI_STONE_PER_ROLL = 145;
 export const CRYSTAL_MULTI_STONE_TOTAL = CRYSTAL_MULTI_STONE_PER_ROLL * 5;
@@ -892,6 +897,42 @@ export const REDEMPTION_BOX_ITEMS: RedemptionBoxItem[] = [
     rewardAmount: 500,
     limit: 5,
     iconUrl: '/assets/icons/stone_normal.png',
+    tierColor: 'purple',
+  },
+  {
+    id: 'box-weapon-chest-select',
+    name: 'Rương Vũ Khí Tự Chọn',
+    subtitle: 'Chọn 1 Odoramenta tùy ý · Tặng kèm 120 Đá Thường',
+    pointCost: 220,
+    rewardKind: 'currency',
+    rewardCurrency: 'stone_normal',
+    rewardAmount: 120,
+    limit: 2,
+    iconUrl: '/assets/icons/chest_weapon.png',
+    tierColor: 'gold',
+  },
+  {
+    id: 'box-character-chest-select',
+    name: 'Rương Char Tự Chọn',
+    subtitle: 'Chọn 1 nhân vật yêu thích · Tặng kèm 2 Vé Skin',
+    pointCost: 260,
+    rewardKind: 'currency',
+    rewardCurrency: 'ticket_limit',
+    rewardAmount: 2,
+    limit: 2,
+    iconUrl: '/assets/icons/chest_character.png',
+    tierColor: 'blue',
+  },
+  {
+    id: 'box-resource-chest-select',
+    name: 'Rương Tài Nguyên Tự Chọn',
+    subtitle: 'Gói tài nguyên cường hóa · Nhận ngay 180 Đá Đặc Biệt',
+    pointCost: 180,
+    rewardKind: 'currency',
+    rewardCurrency: 'stone_star',
+    rewardAmount: 180,
+    limit: 3,
+    iconUrl: '/assets/icons/chest_resource.png',
     tierColor: 'purple',
   },
 ];

@@ -188,7 +188,7 @@ export interface Skin {
   priceCurrency: CurrencyKind;
   gachaPointCost?: number;
   bannerId?: string;
-  specialTag?: 'crystal';
+  specialTag?: 'crystal' | 'battle_pass';
   crystalGemCost?: number;
   imageUrl: string;
   splashUrl?: string;
@@ -388,4 +388,119 @@ export interface PlotChapterNode {
   updatedAt?: number;
 }
 
+export type BattlePassRewardKind =
+  | 'stone_normal'
+  | 'stone_star'
+  | 'ticket_skin'
+  | 'ticket_standard'
+  | 'ticket_limit'
+  | 'coin_gold'
+  | 'coin_silver'
+  | 'moon_resin'
+  | 'stamina_vial'
+  | 'time_hourglass'
+  | 'crystal_shards'
+  | 'upgrade_core'
+  | 'skin'
+  | 'effect_pack'
+  | 'odoramenta_chest'
+  | 'weapon_chest_4'
+  | 'weapon_chest_5'
+  | 'character_chest'
+  | 'resource_chest';
 
+export type BattlePassAuraStyle = 'celestial' | 'crimson' | 'aurora' | 'emerald' | 'amethyst';
+
+export interface BattlePassEffectPack {
+  id: string;
+  name: string;
+  description: string;
+  auraStyle: BattlePassAuraStyle;
+  accentHex: string;
+  previewImageUrl?: string;
+}
+
+export interface BattlePassRewardItem {
+  kind: BattlePassRewardKind;
+  amount: number;
+  label?: string;
+  refId?: string;
+  iconUrl?: string;
+}
+
+export interface BattlePassLevelSlot {
+  level: number;
+  free: BattlePassRewardItem;
+  paid: BattlePassRewardItem;
+  isHighlight?: boolean;
+}
+
+export interface BattlePassMission {
+  id: string;
+  title: string;
+  description: string;
+  expReward: number;
+  cadence: 'daily' | 'weekly' | 'season';
+}
+
+export interface BattlePassSeason {
+  id: string;
+  title: string;
+  subtitle: string;
+  versionRange: string;
+  seasonNumber: number;
+  durationNote: string;
+  unlockPriceNormalStones: number;
+  plusPriceNormalStones?: number;
+  plusBonusLevels?: number;
+  expPerLevel: number;
+  featuredSkinId: string;
+  featuredHeroImageUrl?: string;
+  accentFrom: string;
+  accentTo: string;
+  effectPack: BattlePassEffectPack;
+  odoramentaChestTitle: string;
+  odoramentaPoolWeaponIds?: string[];
+  weaponChest4PoolIds?: string[];
+  weaponChest5PoolIds?: string[];
+  characterChestPoolNames?: string[];
+  levels: BattlePassLevelSlot[];
+  missions: BattlePassMission[];
+  isActive?: boolean;
+  updatedAt?: number;
+}
+
+export interface BattlePassInventory {
+  standardTickets: number;
+  limitedTickets: number;
+  goldCoins: number;
+  silverCoins: number;
+  moonResin: number;
+  staminaVial: number;
+  timeHourglass: number;
+  upgradeCores: number;
+  odoramentaChests: number;
+  weaponChests4: number;
+  weaponChests5: number;
+  characterChests: number;
+  resourceChests: number;
+  ownedOdoramentaIds: string[];
+  ownedCharacterIds: string[];
+  effectPacks: BattlePassEffectPack[];
+  appliedEffectsBySkinId: Record<string, string>;
+}
+
+export interface BattlePassSeasonProgress {
+  seasonId: string;
+  unlocked: boolean;
+  level: number;
+  exp: number;
+  claimedFreeLevels: number[];
+  claimedPaidLevels: number[];
+  completedMissionIds: string[];
+}
+
+export interface BattlePassUserState {
+  progressBySeason: Record<string, BattlePassSeasonProgress>;
+  inventory: BattlePassInventory;
+}
